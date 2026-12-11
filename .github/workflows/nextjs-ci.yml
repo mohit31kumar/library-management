@@ -1,0 +1,29 @@
+name: Next.js foundation checks
+
+on:
+  push:
+    branches: [new-application]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-nextjs:
+    name: Lint, typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Next.js foundation dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate foundation
+        run: npm run check
