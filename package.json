@@ -12,7 +12,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "db:verify": "tsx scripts/verify-database.ts",
     "db:generate": "drizzle-kit generate",
-    "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts"
+    "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts",
+    "admin:hash": "tsx scripts/generate-admin-hash.ts"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -24,7 +25,10 @@
     "drizzle-orm": "^0.45.2",
     "mysql2": "^3.16.0",
     "server-only": "0.0.1",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "exceljs": "^4.4.0",
+    "recharts": "^3.0.0",
+    "jspdf": "^3.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

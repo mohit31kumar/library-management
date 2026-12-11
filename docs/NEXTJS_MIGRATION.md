@@ -1,35 +1,33 @@
 # Library Management Next.js migration
 
-## Approved scope and branch
-Complete frontend/backend migration; preserve MySQL schema. New-application branch
-only; main remains unchanged. Developer panel is deferred. Each phase requires
-verification and approval to advance.
+## Approved scope
+Full Next.js frontend/backend migration while preserving the existing MySQL
+schema. Work only on new-application and never change main. The Student UI
+must retain its exact original appearance. Developer panel is deferred.
 
-## Phase 01 — complete
-Next.js App Router, TypeScript, Tailwind, basic landing, API health and CI.
+## Phase 01
+Next.js App Router, React, TypeScript, Tailwind, lint/build CI.
 
-## Phase 02 — complete (offline verification)
-Drizzle table mappings, server-only MySQL pool, schema metadata checks, read-only
-repository foundation. The legacy schema/data remain unchanged.
+## Phase 02
+MySQL/Drizzle schema mappings, server-only pool and drift checks. Offline
+verification passed; live database testing still required.
 
-## Phase 03 — student/faculty portal (exact original interface)
-- Next.js page reuses the original HTML/CSS structure and exact binary images.
-- Preserved original login overlay, logo, panels, clock, typography and animations.
-- Secure kiosk authentication via scrypt environment hash + HttpOnly cookie.
-- Protected attendance status, atomic check-in/check-out, live stats and user list.
-- Tests protect original CSS/images and selected original markup.
-- See docs/PHASE_03_STUDENT_PORTAL.md for setup and verification limitations.
+## Phase 03
+Original Student HTML/CSS/images kept. Secure kiosk session and transactional
+check-in/check-out. Offline parity checks passed, visual check still pending.
 
-No real database or production environment was accessed by GitHub Actions.
-No scheduled auto-exits, admin redesign, or developer panel work done in Phase 03.
+## Phase 04
+- Modern, responsive protected admin console and separate admin login.
+- Live stats, peak/daily/weekly/monthly charts and PDF report.
+- Active visitor/history pagination.
+- Student/faculty XLSX imports and exports, daily/range log exports.
+- Bounded transactional imports and server-side authorization.
+- See docs/PHASE_04_ADMIN.md for configuration and verification limitations.
 
 ## Later phases
-Phase 04: protected admin dashboard, exports/imports and analytics.
-Phase 05: developer panel deferred.
-Phase 06: scheduled cleanup/auto-exit worker.
-Phase 07: integration, deployment, cutover and rollback.
+Developer panel deferred. Phase 06 scheduler/cleanup; Phase 07
+integration tests, deployment, cutover and rollback.
 
-## Data safety
-The committed legacy SQL dump contains personal data and plaintext legacy passwords.
-Do not import it into CI. Avoid public deployment of Flask admin/dev endpoints.
-Do not apply a generated CREATE TABLE baseline to a populated database.
+## Safety
+The original SQL dump includes personal data; never load it into CI.
+No schema migrations on populated lib_main or changes to main.
