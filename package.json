@@ -14,7 +14,9 @@
     "db:generate": "drizzle-kit generate",
     "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts",
     "admin:hash": "tsx scripts/generate-admin-hash.ts",
-    "developer:hash": "tsx scripts/generate-developer-hash.ts"
+    "developer:hash": "tsx scripts/generate-developer-hash.ts",
+    "attendance:cleanup": "tsx scripts/run-attendance-cleanup.ts --dry-run",
+    "attendance:cleanup:apply": "tsx scripts/run-attendance-cleanup.ts --apply"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,0 +1,16 @@
+# EXAMPLE ONLY — do not install without cutoff approval and safe DB verification.
+# Review User, WorkingDirectory and ExecStart for the actual host.
+[Unit]
+Description=Library attendance safe auto-exit (Next.js Phase 06)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=libraryapp
+WorkingDirectory=/srv/library-management
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run attendance:cleanup:apply
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true

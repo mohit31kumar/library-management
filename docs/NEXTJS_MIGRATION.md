@@ -9,16 +9,19 @@ unchanged. Existing MySQL schema retained.
 - Phase 03: Student UI preserved exactly (original markup/CSS/image assets);
   authenticated student/faculty check-in and check-out.
 - Phase 04: Protected redesigned admin dashboard, analytics, Excel import/export.
-- Phase 05: Developer panel migration (new approval supersedes deferral):
-  separate authenticated workspace, file manager, and real local-only shell.
-  See docs/PHASE_05_DEVELOPER.md.
-- Phase 06: Reliable auto-exit scheduler and cleanup (not started).
-- Phase 07: End-to-end database/browser checks and deployment planning.
+- Phase 05: Developer panel migration: separately authenticated workspace,
+  file manager, guarded real local-only shell.
+- Phase 06: Deterministic attendance auto-exit and stale-log cleanup.
+  Dry-run by default, external scheduler, MySQL advisory lock, transactions,
+  no public trigger, configurable candidate 20:00 IST cutoff. No job enabled
+  or database modified. See docs/PHASE_06_ATTENDANCE_CLEANUP.md.
+- Phase 07: E2E database/browser tests and deployment/rollback planning.
 
 ## Safety and outstanding work
-- Never make schema changes to populated lib_main during migration.
-- Student UI CSS and image blobs are preserved; regression tests must pass.
-- Terminal is restricted to explicit localhost development configuration and
-  never enabled in NODE_ENV=production.
-- CI is offline: no production database, no shell execution, no real file
-  mutations. Browser and sanitized-database verification still required.
+- The legacy code has conflicting 16:30 and 22:54 auto-exit schedules.
+  The proposed 20:00 cutoff needs explicit operator approval before enabling.
+- No migration or automatic edits to populated lib_main.
+- Student UI CSS/HTML and image blobs are unchanged. Regression tests run in CI.
+- Developer terminal is restricted to trusted local development.
+- CI cannot test live MySQL, actual scheduler reliability or manual visual parity.
+- Avoid simultaneous running of old Flask and Next.js auto-exit jobs.
