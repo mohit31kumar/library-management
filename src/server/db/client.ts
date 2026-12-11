@@ -10,7 +10,7 @@ const connectionCache = globalThis as typeof globalThis & {
   __libraryConnectionCache?: ConnectionCache;
 };
 
-function getPool(): Pool {
+export function getPool(): Pool {
   const cache = connectionCache.__libraryConnectionCache ??= {};
   if (!cache.pool) {
     // Lazy initialization: the Next.js build and public landing page require no DB.

@@ -1,36 +1,35 @@
-# Next.js Migration — Phases 01–02
+# Library Management Next.js migration
 
-## Approved decisions
-- Complete frontend/backend migration into Next.js, modern UI, preserve workflows.
-- Retain existing MySQL/MariaDB schema initially.
-- Defer developer panel.
-- Verify and approve each phase before implementing the next.
-- Work ONLY on `new-application`. Keep `main` untouched.
+## Approved scope and branch
+Complete frontend/backend migration; preserve MySQL schema. New-application branch
+only; main remains unchanged. Developer panel is deferred. Each phase requires
+verification and approval to advance.
 
-## Phase 01 (verified)
-- Next.js App Router + React + TypeScript + Tailwind and responsive foundation UI.
-- A public `/api/health` endpoint that exposes no records.
-- GitHub Actions lint/typecheck/build verified.
+## Phase 01 — complete
+Next.js App Router, TypeScript, Tailwind, basic landing, API health and CI.
 
-## Phase 02 (implementation)
-- Original SQL dump mapped to Drizzle ORM, with exact table names, columns and keys.
-- Lazy server-only MySQL pool, read-only repository primitives and URL validation.
-- Database drift verifier using INFORMATION_SCHEMA (SELECT-only).
-- Offline migration generation configuration; no migrations executed.
-- Tests for schema mappings and drift; GitHub Actions lint/typecheck/tests/build.
-- See `docs/PHASE_02_DATABASE.md` for details and limitations.
+## Phase 02 — complete (offline verification)
+Drizzle table mappings, server-only MySQL pool, schema metadata checks, read-only
+repository foundation. The legacy schema/data remain unchanged.
 
-**Still pending:** safe live database connectivity verification (requires a
-nonproduction MySQL/MariaDB connection). No university data is read in CI.
+## Phase 03 — student/faculty portal (exact original interface)
+- Next.js page reuses the original HTML/CSS structure and exact binary images.
+- Preserved original login overlay, logo, panels, clock, typography and animations.
+- Secure kiosk authentication via scrypt environment hash + HttpOnly cookie.
+- Protected attendance status, atomic check-in/check-out, live stats and user list.
+- Tests protect original CSS/images and selected original markup.
+- See docs/PHASE_03_STUDENT_PORTAL.md for setup and verification limitations.
 
-## Remaining phases
-- 03: student/faculty attendance parity and secure sessions.
-- 04: protected admin analytics, records and import/export.
-- 05: developer panel deferred by decision.
-- 06: scheduled jobs and stale attendance cleanup.
-- 07: deployment, regression testing, reversible cutover.
+No real database or production environment was accessed by GitHub Actions.
+No scheduled auto-exits, admin redesign, or developer panel work done in Phase 03.
 
-## Rollback and safety
-The legacy Flask code and SQL dump are intact. Never apply generated baseline
-CREATE TABLE DDL to the existing populated database. Require explicit approval
-for structural changes, production connection or deployment.
+## Later phases
+Phase 04: protected admin dashboard, exports/imports and analytics.
+Phase 05: developer panel deferred.
+Phase 06: scheduled cleanup/auto-exit worker.
+Phase 07: integration, deployment, cutover and rollback.
+
+## Data safety
+The committed legacy SQL dump contains personal data and plaintext legacy passwords.
+Do not import it into CI. Avoid public deployment of Flask admin/dev endpoints.
+Do not apply a generated CREATE TABLE baseline to a populated database.

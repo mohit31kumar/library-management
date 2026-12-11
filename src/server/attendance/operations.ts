@@ -1,0 +1,136 @@
+import "server-only";
+import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import { getPool } from "@/server/db/client";
+import { indiaClock, isEntryAllowed, formatPeakHour } from "@/features/attendance/time";
+import type { VisitorIdentity, VisitorRole } from "@/features/attendance/validation";
+
+type UserRow = RowDataPacket & {
+  full_reg_no: string | number;
+  name: string | null;
+  branch?: string | null;
+  year?: string | null;
+  email?: string | null;
+};
+type OpenLogRow = RowDataPacket & { id: number; role: VisitorRole | null };
+type CountRow = RowDataPacket & { value: number };
+type HourRow = RowDataPacket & { hour: number | null };
+type InsideRow = RowDataPacket & { full_reg_no: string; name: string | null };
+type Lookup = { user: UserRow } | { error: string };
+
+async function findUser(connection: PoolConnection, visitor: VisitorIdentity, lock: boolean): Promise<Lookup> {
+  const sql = visitor.role === "Student"
+    ? "SELECT full_reg_no, name, branch, year FROM students WHERE full_reg_no LIKE ? LIMIT 2"
+    : "SELECT full_reg_no, name, email FROM faculty WHERE full_reg_no = ? LIMIT 2";
+  const args = [visitor.role === "Student" ? "%" + visitor.code : Number(visitor.code)];
+  const [rows] = await connection.query<UserRow[]>(sql + (lock ? " FOR UPDATE" : ""), args);
+  if (!rows.length) return { error: "No " + visitor.role + " found with that code." };
+  if (rows.length > 1) return { error: "Multiple matching registrations. Please contact the library administrator." };
+  return { user: rows[0] };
+}
+
+/** Authorization is verified in the route, not here. */
+export async function getVisitorStatus(visitor: VisitorIdentity) {
+  const connection = await getPool().getConnection();
+  try {
+    const lookup = await findUser(connection, visitor, false);
+    if ("error" in lookup) return { success: false, error: lookup.error };
+    const fullRegNo = String(lookup.user.full_reg_no);
+    const [open] = await connection.query<OpenLogRow[]>(
+      "SELECT id, role FROM logs WHERE full_reg_no = ? AND exit_date IS NULL LIMIT 2",
+      [fullRegNo],
+    );
+    if (open.length > 1) return { success: false, error: "Conflicting attendance records. Please contact the librarian." };
+    return { success: true, user_name: lookup.user.name ?? "Visitor", user_inside: open.length === 1 };
+  } finally {
+    connection.release();
+  }
+}
+
+export type CheckResult = { success: boolean; error?: string; message?: string; action?: "entry" | "exit" };
+export async function checkVisitor(visitor: VisitorIdentity): Promise<CheckResult> {
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    // Lock the user's row first. Concurrent submissions for the same user
+    // serialize even when no open attendance log exists yet.
+    const lookup = await findUser(connection, visitor, true);
+    if ("error" in lookup) {
+      await connection.rollback();
+      return { success: false, error: lookup.error };
+    }
+    const user = lookup.user;
+    const fullRegNo = String(user.full_reg_no);
+    const [open] = await connection.query<OpenLogRow[]>(
+      "SELECT id, role FROM logs WHERE full_reg_no = ? AND exit_date IS NULL ORDER BY id DESC LIMIT 2 FOR UPDATE",
+      [fullRegNo],
+    );
+    if (open.length > 1) {
+      await connection.rollback();
+      return { success: false, error: "Conflicting attendance records. Please contact the librarian." };
+    }
+    const clock = indiaClock();
+    const name = user.name ?? "Visitor";
+    if (open.length === 1) {
+      if (open[0].role !== visitor.role) {
+        await connection.rollback();
+        return { success: false, error: "Exit denied. You entered as " + open[0].role + " and must exit with the same role." };
+      }
+      const [updated] = await connection.execute<ResultSetHeader>(
+        "UPDATE logs SET exit_date = ?, exit_time = ? WHERE id = ? AND exit_date IS NULL",
+        [clock.date, clock.time, open[0].id],
+      );
+      if (updated.affectedRows !== 1) throw new Error("Attendance update conflict");
+      await connection.commit();
+      return { success: true, action: "exit", message: "Goodbye! " + name + " exited the library." };
+    }
+    if (!isEntryAllowed(clock.hour)) {
+      await connection.rollback();
+      return { success: false, error: "Library closed. Hours: 7 AM - 8 PM" };
+    }
+    await connection.execute<ResultSetHeader>(
+      "INSERT INTO logs (full_reg_no, name, branch, year, email, entry_date, entry_time, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [fullRegNo, user.name, user.branch ?? null, user.year ?? null, user.email ?? null, clock.date, clock.time, visitor.role],
+    );
+    await connection.commit();
+    return { success: true, action: "entry", message: "Welcome! " + name + " entered the library." };
+  } catch {
+    await connection.rollback();
+    throw new Error("Failed to save attendance transaction");
+  } finally {
+    connection.release();
+  }
+}
+
+export async function getLiveStats() {
+  const db = getPool();
+  const today = indiaClock().date;
+  const [total] = await db.query<CountRow[]>(
+    "SELECT COUNT(*) AS value FROM logs WHERE entry_date = ?", [today],
+  );
+  const [unique] = await db.query<CountRow[]>(
+    "SELECT COUNT(DISTINCT full_reg_no) AS value FROM logs WHERE entry_date = ?", [today],
+  );
+  const [inside] = await db.query<CountRow[]>(
+    "SELECT COUNT(*) AS value FROM logs WHERE exit_date IS NULL",
+  );
+  const [peak] = await db.query<HourRow[]>(
+    "SELECT HOUR(entry_time) AS hour FROM logs WHERE entry_date = ? GROUP BY HOUR(entry_time) ORDER BY COUNT(*) DESC, hour DESC LIMIT 1",
+    [today],
+  );
+  return {
+    total_entries_today: total[0]?.value ?? 0,
+    unique_visitors_today: unique[0]?.value ?? 0,
+    currently_inside: inside[0]?.value ?? 0,
+    peak_hour_today: formatPeakHour(peak[0]?.hour),
+  };
+}
+
+export async function getInsideVisitors() {
+  const [rows] = await getPool().query<InsideRow[]>(
+    "SELECT full_reg_no, name FROM logs WHERE exit_date IS NULL ORDER BY entry_date DESC, entry_time DESC LIMIT 500",
+  );
+  return rows.map((row) => ({
+    code: String(row.full_reg_no).slice(-5),
+    name: row.name ?? "",
+  }));
+}

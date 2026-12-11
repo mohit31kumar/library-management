@@ -11,7 +11,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "test": "node --import tsx --test tests/*.test.ts",
     "db:verify": "tsx scripts/verify-database.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts"
   },
   "engines": {
     "node": ">=22.0.0"
