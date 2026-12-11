@@ -61,3 +61,20 @@ test("Indian operating-hours rules match 07:00 through 19:59", () => {
   assert.equal(formatPeakHour(18), "6 PM");
   assert.equal(formatPeakHour(null), "N/A");
 });
+
+test("full legacy HTML body matches the original after only approved Flask placeholder substitutions", () => {
+  const source = readFileSync("Students/index.html", "utf8");
+  let body = source.slice(source.indexOf("<body>") + 6, source.lastIndexOf("</body>"));
+  const jinjaStart = body.indexOf("{% if users_inside %}");
+  const jinjaEnd = body.indexOf("{% endif %}") + "{% endif %}".length;
+  assert.ok(jinjaStart >= 0 && jinjaEnd > jinjaStart);
+  body = body.slice(0, jinjaStart) +
+    '<tr><td colspan="3" style="text-align: center; padding: 20px;">The library is currently empty.</td></tr>' +
+    body.slice(jinjaEnd);
+  body = body.replace(/data-message="\{\{ toast_message \}\}"/g, 'data-message=""')
+    .replace(/data-error="\{\{ 'true' if toast_type == 'error' else 'false' \}\}"/g, 'data-error="false"')
+    .replace(/\{\{ url_for\('check_user'\) \}\}/g, "/api/attendance/check")
+    .replace(/<script src="script.js"><\/script>/, "")
+    .replace('<div id="toast" data-message="" data-error="false">\n  </div>', "");
+  assert.equal(studentMarkup, body);
+});
