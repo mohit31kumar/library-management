@@ -1,7 +1,8 @@
-@import "tailwindcss";
+/* Keep utilities, but avoid Tailwind Preflight overriding the exact legacy student inputs/buttons. */
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
 
 :root {
-  color-scheme: dark;
   --background: #080f1d;
   --foreground: #f5f8ff;
   --muted: #9baac5;
