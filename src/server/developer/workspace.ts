@@ -1,6 +1,6 @@
 import "server-only";
 import path from "node:path";
-import { lstat, readdir, realpath, rm, mkdir, writeFile, readFile } from "node:fs/promises";
+import { lstat, readdir, realpath, rm, writeFile, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { isWithinRoot, relativeWorkspacePath, safeFileName } from "./policy";
 
@@ -11,7 +11,9 @@ export function developerWorkspaceSetting(): string {
   if (process.env.DEVELOPER_PANEL_ENABLED !== "true") throw new Error("Developer panel is disabled.");
   const configured = process.env.DEVELOPER_WORKSPACE_ROOT;
   if (!configured || !path.isAbsolute(configured)) throw new Error("DEVELOPER_WORKSPACE_ROOT must be an existing absolute directory.");
-  return path.resolve(configured);
+  const root = path.resolve(configured);
+  if (path.parse(root).root === root) throw new Error("Filesystem root cannot be the developer workspace.");
+  return root;
 }
 
 export async function getWorkspaceRoot(): Promise<string> {

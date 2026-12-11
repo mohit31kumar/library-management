@@ -29,9 +29,9 @@ export async function runLocalCommand(command: string) {
     let size = 0;
     let settled = false;
     const child = spawn(executable, args, {
-      cwd, windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"],
+      cwd, windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] as const,
       env: {
-        PATH: process.env.PATH || "",
+        PATH: process.env.PATH || "", NODE_ENV: "development",
         HOME: cwd, USERPROFILE: cwd, TMPDIR: cwd, TEMP: cwd, TMP: cwd,
         LANG: "C.UTF-8", SystemRoot: process.env.SystemRoot || "",
       },
@@ -52,7 +52,7 @@ export async function runLocalCommand(command: string) {
     child.stdout?.on("data", (b: Buffer) => collect(b, "out"));
     child.stderr?.on("data", (b: Buffer) => collect(b, "err"));
     child.on("error", () => fail("Could not start the command."));
-    child.on("close", (code) => {
+    child.on("close", (code: number | null) => {
       clearTimeout(timeout);
       if (settled) return;
       settled = true;
