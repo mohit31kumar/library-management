@@ -13,7 +13,8 @@
     "db:verify": "tsx scripts/verify-database.ts",
     "db:generate": "drizzle-kit generate",
     "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts",
-    "admin:hash": "tsx scripts/generate-admin-hash.ts"
+    "admin:hash": "tsx scripts/generate-admin-hash.ts",
+    "developer:hash": "tsx scripts/generate-developer-hash.ts"
   },
   "engines": {
     "node": ">=22.0.0"

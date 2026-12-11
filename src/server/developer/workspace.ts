@@ -1,0 +1,82 @@
+import "server-only";
+import path from "node:path";
+import { lstat, readdir, realpath, rm, mkdir, writeFile, readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { isWithinRoot, relativeWorkspacePath, safeFileName } from "./policy";
+
+const MAX_UPLOAD = 5 * 1024 * 1024;
+const MAX_DOWNLOAD = 15 * 1024 * 1024;
+
+export function developerWorkspaceSetting(): string {
+  if (process.env.DEVELOPER_PANEL_ENABLED !== "true") throw new Error("Developer panel is disabled.");
+  const configured = process.env.DEVELOPER_WORKSPACE_ROOT;
+  if (!configured || !path.isAbsolute(configured)) throw new Error("DEVELOPER_WORKSPACE_ROOT must be an existing absolute directory.");
+  return path.resolve(configured);
+}
+
+export async function getWorkspaceRoot(): Promise<string> {
+  const configured = developerWorkspaceSetting();
+  const stat = await lstat(configured);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Developer workspace root must be a real directory.");
+  return realpath(configured);
+}
+
+async function resolveItem(relativePath: string, allowAbsent = false): Promise<{ root: string; full: string; parts: string[] }> {
+  const root = await getWorkspaceRoot();
+  const parts = relativeWorkspacePath(relativePath);
+  const full = path.resolve(root, ...parts);
+  if (!isWithinRoot(root, full)) throw new Error("Path outside workspace.");
+  let cursor = root;
+  for (let index = 0; index < parts.length; index++) {
+    cursor = path.join(cursor, parts[index]);
+    try {
+      const stat = await lstat(cursor);
+      if (stat.isSymbolicLink()) throw new Error("Symbolic links cannot be accessed.");
+      if (index < parts.length - 1 && !stat.isDirectory()) throw new Error("Invalid directory.");
+    } catch (error) {
+      const isLast = index === parts.length - 1;
+      if (allowAbsent && isLast && (error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw error;
+    }
+  }
+  return { root, full, parts };
+}
+
+export async function listWorkspace(relativePath: string) {
+  const target = await resolveItem(relativePath);
+  if (!(await lstat(target.full)).isDirectory()) throw new Error("Not a directory.");
+  const items = await readdir(target.full, { withFileTypes: true });
+  const data = await Promise.all(items.slice(0, 1001).map(async (item) => {
+    const type = item.isSymbolicLink() ? "link" : item.isDirectory() ? "folder" : "file";
+    const size = type === "file" ? (await lstat(path.join(target.full, item.name))).size : null;
+    return { name: item.name, path: [...target.parts, item.name].join("/"), type, size };
+  }));
+  return { path: target.parts.join("/"), entries: data.slice(0, 1000).sort((a, b) => (
+    (a.type === "folder" ? 0 : 1) - (b.type === "folder" ? 0 : 1) || a.name.localeCompare(b.name)
+  )), truncated: items.length > 1000 };
+}
+
+export async function uploadWorkspaceFile(folder: string, file: File): Promise<void> {
+  safeFileName(file.name);
+  if (!file.size || file.size > MAX_UPLOAD) throw new Error("Upload must be between 1 byte and 5 MB.");
+  const directory = await resolveItem(folder);
+  if (!(await lstat(directory.full)).isDirectory()) throw new Error("Target is not a folder.");
+  const full = path.join(directory.full, file.name);
+  await resolveItem([...directory.parts, file.name].join("/"), true);
+  // No overwrite; existence checks followed by exclusive creation.
+  await writeFile(full, Buffer.from(await file.arrayBuffer()), { flag: "wx", mode: 0o600 });
+}
+
+export async function deleteWorkspaceItem(relativePath: string): Promise<void> {
+  const target = await resolveItem(relativePath);
+  if (!target.parts.length) throw new Error("Workspace root cannot be deleted.");
+  await rm(target.full, { recursive: true, force: false, maxRetries: 0 });
+}
+
+export async function downloadWorkspaceFile(relativePath: string) {
+  const target = await resolveItem(relativePath);
+  const stat = await lstat(target.full);
+  if (!stat.isFile() || stat.size > MAX_DOWNLOAD) throw new Error("File must be smaller than 15 MB.");
+  const data = await readFile(target.full, { flag: constants.O_RDONLY | (constants.O_NOFOLLOW || 0) });
+  return { name: path.basename(target.full), data };
+}

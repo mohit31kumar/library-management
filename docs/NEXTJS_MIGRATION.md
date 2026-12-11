@@ -1,33 +1,24 @@
-# Library Management Next.js migration
+# Library Management — Next.js migration
 
-## Approved scope
-Full Next.js frontend/backend migration while preserving the existing MySQL
-schema. Work only on new-application and never change main. The Student UI
-must retain its exact original appearance. Developer panel is deferred.
+Work only in branch new-application. Main and all original Flask modules remain
+unchanged. Existing MySQL schema retained.
 
-## Phase 01
-Next.js App Router, React, TypeScript, Tailwind, lint/build CI.
+## Phases
+- Phase 01: Next.js App Router, TypeScript, Tailwind, GitHub CI.
+- Phase 02: Drizzle schema mapping, lazy MySQL pool, safe introspection.
+- Phase 03: Student UI preserved exactly (original markup/CSS/image assets);
+  authenticated student/faculty check-in and check-out.
+- Phase 04: Protected redesigned admin dashboard, analytics, Excel import/export.
+- Phase 05: Developer panel migration (new approval supersedes deferral):
+  separate authenticated workspace, file manager, and real local-only shell.
+  See docs/PHASE_05_DEVELOPER.md.
+- Phase 06: Reliable auto-exit scheduler and cleanup (not started).
+- Phase 07: End-to-end database/browser checks and deployment planning.
 
-## Phase 02
-MySQL/Drizzle schema mappings, server-only pool and drift checks. Offline
-verification passed; live database testing still required.
-
-## Phase 03
-Original Student HTML/CSS/images kept. Secure kiosk session and transactional
-check-in/check-out. Offline parity checks passed, visual check still pending.
-
-## Phase 04
-- Modern, responsive protected admin console and separate admin login.
-- Live stats, peak/daily/weekly/monthly charts and PDF report.
-- Active visitor/history pagination.
-- Student/faculty XLSX imports and exports, daily/range log exports.
-- Bounded transactional imports and server-side authorization.
-- See docs/PHASE_04_ADMIN.md for configuration and verification limitations.
-
-## Later phases
-Developer panel deferred. Phase 06 scheduler/cleanup; Phase 07
-integration tests, deployment, cutover and rollback.
-
-## Safety
-The original SQL dump includes personal data; never load it into CI.
-No schema migrations on populated lib_main or changes to main.
+## Safety and outstanding work
+- Never make schema changes to populated lib_main during migration.
+- Student UI CSS and image blobs are preserved; regression tests must pass.
+- Terminal is restricted to explicit localhost development configuration and
+  never enabled in NODE_ENV=production.
+- CI is offline: no production database, no shell execution, no real file
+  mutations. Browser and sanitized-database verification still required.
