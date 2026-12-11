@@ -47,7 +47,7 @@ type FakeOptions = { initial: number; review?: number; locked?: boolean; updates
 function makeFakePool(config: FakeOptions) {
   const queries: Array<{ sql: string; params?: unknown }> = [];
   let currentEligible = config.initial;
-  let updates = [...(config.updates || [])];
+  const updates = [...(config.updates || [])];
   let transactionsStarted = 0;
   let commits = 0;
   let rollbacks = 0;
