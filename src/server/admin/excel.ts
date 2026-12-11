@@ -8,7 +8,8 @@ export async function parseImportWorkbook(kind: ImportKind, file: File) {
   }
   const bytes = Buffer.from(await file.arrayBuffer());
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(bytes);
+  // ExcelJS declares a Buffer type older than Node 22; the runtime bytes are a real Node Buffer.
+  await book.xlsx.load(bytes as unknown as Parameters<typeof book.xlsx.load>[0]);
   const sheet = book.worksheets[0];
   if (!sheet) throw new Error("Workbook has no worksheet.");
   const expected = importHeaders[kind];
