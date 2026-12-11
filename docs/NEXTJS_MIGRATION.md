@@ -1,44 +1,36 @@
-# Next.js Migration — Phase 01
+# Next.js Migration — Phases 01–02
 
 ## Approved decisions
-- Migrate frontend and backend into one full-stack Next.js application.
-- Redesign the UI while preserving working attendance and administration workflows.
-- Keep the existing MySQL/MariaDB schema initially.
-- Defer the developer panel.
-- Verify every phase and wait for approval before the next.
-- Only write migration changes to `new-application`; leave `main` intact.
+- Complete frontend/backend migration into Next.js, modern UI, preserve workflows.
+- Retain existing MySQL/MariaDB schema initially.
+- Defer developer panel.
+- Verify and approve each phase before implementing the next.
+- Work ONLY on `new-application`. Keep `main` untouched.
 
-## Phase 01 deliverables
-- Next.js App Router, React, TypeScript, Tailwind CSS, ESLint.
-- Responsive non-operational landing page and non-operational admin placeholder.
-- A framework-only `/api/health` endpoint.
-- Feature scaffolding, environment example, GitHub Actions build checks.
-- Preserve all legacy Flask directories (`Students/`, `Admin/`, `dev_panel/`) and `database/`.
+## Phase 01 (verified)
+- Next.js App Router + React + TypeScript + Tailwind and responsive foundation UI.
+- A public `/api/health` endpoint that exposes no records.
+- GitHub Actions lint/typecheck/build verified.
 
-**Not yet migrated:** login, attendance, database access, analytics, imports/exports, scheduled exits, and developer tools.
+## Phase 02 (implementation)
+- Original SQL dump mapped to Drizzle ORM, with exact table names, columns and keys.
+- Lazy server-only MySQL pool, read-only repository primitives and URL validation.
+- Database drift verifier using INFORMATION_SCHEMA (SELECT-only).
+- Offline migration generation configuration; no migrations executed.
+- Tests for schema mappings and drift; GitHub Actions lint/typecheck/tests/build.
+- See `docs/PHASE_02_DATABASE.md` for details and limitations.
 
-## Local verification
-1. Install Node.js 22 or newer.
-2. Run `npm install`; commit the generated `package-lock.json` to the working branch before production deployment.
-3. Run `npm run check` (lint, TypeScript, build).
-4. Run `npm run dev` and open http://localhost:3000.
-5. Check http://localhost:3000/api/health.
+**Still pending:** safe live database connectivity verification (requires a
+nonproduction MySQL/MariaDB connection). No university data is read in CI.
 
-A database is **not** required during Phase 01.
+## Remaining phases
+- 03: student/faculty attendance parity and secure sessions.
+- 04: protected admin analytics, records and import/export.
+- 05: developer panel deferred by decision.
+- 06: scheduled jobs and stale attendance cleanup.
+- 07: deployment, regression testing, reversible cutover.
 
-## Known legacy risks and later phases
-- Legacy admin endpoints have no proper authorization: avoid exposing them publicly.
-- The developer panel has remote shell command execution: its migration is deferred.
-- Legacy password checks and session configuration are insecure: replace rather than copy.
-- The committed SQL dump includes personal data: use anonymized datasets for development.
-- The Flask worker declares competing automatic-exit schedules: resolve before Phase 06.
-
-Phase 02: database models and safe server architecture.
-Phase 03: student/faculty attendance parity.
-Phase 04: protected admin dashboard with exports and analytics.
-Phase 05: deferred developer panel.
-Phase 06: reliable scheduled attendance jobs.
-Phase 07: integration verification, deployment, and reversible cutover.
-
-## Rollback
-The original Flask application and schema remain intact on `main`. Avoid destructive migrations and retain database backups before deployment.
+## Rollback and safety
+The legacy Flask code and SQL dump are intact. Never apply generated baseline
+CREATE TABLE DDL to the existing populated database. Require explicit approval
+for structural changes, production connection or deployment.
