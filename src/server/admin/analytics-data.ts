@@ -36,7 +36,7 @@ type DBEvent = RowDataPacket & {
 export async function getAdminAnalytics(range: RangeKey): Promise<DashboardAnalytics> {
   const period = getPeriod(range);
   const db = getPool();
-  const args = [period.start, period.end] as const;
+  const args = [period.start, period.end];
   const [
     [statusRows], [totalRows], [previousRows], [dailyRows], [dailyRoleRows],
     [roleRows], [entryHours], [exitHours], [heatRows], [departmentRows],
