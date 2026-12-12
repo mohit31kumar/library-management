@@ -75,6 +75,9 @@ test("real mixed faculty workbook round-trips; exact upserts retain both IDs", (
       assert.equal(await upsertPeople("faculty",imported),3);
       assert.deepEqual([...records.keys()], [1234,11234,21234]);
       assert.equal(commits,1);
+      await assert.rejects(upsertPeople("faculty", [{full_reg_no:"01234",name:"Wrong person",email:null}]));
+      assert.equal(records.get(1234).name,"Old");
+      assert.equal(commits,1);
       const result = await getUserHistory("1234", 1, 10, "Faculty");
       assert.equal(result.total,1);
       assert.equal(result.items[0].full_reg_no,"1234");

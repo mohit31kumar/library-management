@@ -75,6 +75,9 @@ test("faculty and student attendance are independent, exact and transactional", 
       assert.equal((await checkVisitor(f("21234"), clock)).action, "exit");
       assert.equal(open().length, 0);
       assert.equal((await getVisitorStatus(f("9999"))).success, false);
+      assert.equal((await getVisitorStatus(f("01234"))).success, false);
+      assert.equal((await checkVisitor(f("01234"), clock)).success, false);
+      assert.equal(open().length, 0);
       logs.push({id:next++, role:null, full_reg_no:"1234", exit_date:null});
       assert.equal((await getVisitorStatus(f("1234"))).success, false);
       assert.equal((await checkVisitor(f("1234"), clock)).success, false);
@@ -85,7 +88,7 @@ test("faculty and student attendance are independent, exact and transactional", 
       assert.equal((await checkVisitor(f("1234"), clock)).success, false);
       assert.equal(open().length, 2);
       assert.equal(commits, 8);
-      assert.equal(rollbacks, 2);
+      assert.equal(rollbacks, 3);
       assert.equal(locks, 10);
       assert.ok(releases > commits);
     })().catch(e => { console.error(e); process.exitCode = 1; });

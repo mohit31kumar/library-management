@@ -28,6 +28,8 @@ overrides the redesign for the Student page only, which remains unchanged.
   INSERT/UPDATE on logs/students/faculty, no DDL, and no legacy password access.
 - XLSX import: file <=2 MB, <=2000 rows, exact headers, no formulas,
   valid registration and faculty email domain, whole-file transaction.
+- Faculty XLSX imports accept both 4- and 5-digit IDs without leading zeros.
+  History supports All/Student/Faculty and matches faculty IDs exactly.
 - XLSX export: 20,000 row maximum, 366-day maximum date range,
   cells escaped against formula injection.
 - Date-based analytics use Asia/Kolkata local date.

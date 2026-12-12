@@ -1,5 +1,6 @@
 import "server-only";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
+import { isFacultyRegistration } from "@/features/attendance/validation";
 import { getPool } from "@/server/db/client";
 import type { ImportKind, ImportedRow } from "./validation";
 import { historyPredicate, type HistoryRole } from "./history-query";
@@ -77,6 +78,7 @@ export async function upsertPeople(kind: ImportKind, rows: readonly ImportedRow[
           [row.full_reg_no, row.name, row.branch ?? null, row.year ?? null],
         );
       } else {
+        if (!isFacultyRegistration(row.full_reg_no)) throw new Error("Invalid faculty registration number.");
         await connection.execute<ResultSetHeader>(
           "INSERT INTO faculty (full_reg_no, name, email) VALUES (?, ?, ?) " +
           "ON DUPLICATE KEY UPDATE name = VALUES(name), email = VALUES(email)",

@@ -22,7 +22,7 @@ This overrides the earlier general UI-redesign decision for this page only.
 3. POST /api/auth/login — kiosk ID and scrypt-hashed password from environment.
 4. GET /api/attendance/stats, /api/attendance/inside — refresh every 15 seconds
    when session valid.
-5. POST /api/attendance/status — 5-digit student suffix/4-digit faculty code lookup.
+5. POST /api/attendance/status — 5-digit student suffix/full 4- or 5-digit faculty code lookup (no leading zeros).
 6. POST /api/attendance/check — atomic check-in/check-out transaction.
 7. POST /api/auth/logout — expires the signed session.
 
@@ -40,7 +40,8 @@ On success the server sets an HttpOnly, SameSite=Strict session cookie expiring 
 - Rate limit kiosk login in process (5 attempts per 15 minutes); use shared storage
   before any multi-instance deployment. Reverse proxy must forward trusted Origin
   or configure APP_ORIGIN.
-- Open-log detection uses exit_date IS NULL; legacy code was inconsistent between
+- Open-log detection uses role plus full registration and exit_date IS NULL.
+  Unassigned/unknown-role open logs with the same exact ID are blocked for review. Legacy code was inconsistent between
   exit_date and exit_time checks.
 - A 500-row cap protects the live-inside listing; an admin audit can reconcile
   unusual larger occupancies in Phase 04.

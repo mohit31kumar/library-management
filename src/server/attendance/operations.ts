@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
 import { indiaClock, isEntryAllowed, formatPeakHour } from "@/features/attendance/time";
-import type { VisitorIdentity, VisitorRole } from "@/features/attendance/validation";
+import { isFacultyRegistration, type VisitorIdentity, type VisitorRole } from "@/features/attendance/validation";
 
 type UserRow = RowDataPacket & {
   full_reg_no: string | number;
@@ -18,6 +18,9 @@ type InsideRow = RowDataPacket & { full_reg_no: string; name: string | null; rol
 type Lookup = { user: UserRow } | { error: string };
 
 async function findUser(connection: PoolConnection, visitor: VisitorIdentity, lock: boolean): Promise<Lookup> {
+  if (visitor.role === "Faculty" && !isFacultyRegistration(visitor.code)) {
+    return { error: "Invalid faculty registration number." };
+  }
   const sql = visitor.role === "Student"
     ? "SELECT full_reg_no, name, branch, year FROM students WHERE full_reg_no LIKE ? LIMIT 2"
     : "SELECT full_reg_no, name, email FROM faculty WHERE full_reg_no = ? LIMIT 2";

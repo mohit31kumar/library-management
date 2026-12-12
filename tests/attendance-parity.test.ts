@@ -45,6 +45,9 @@ test("student and faculty identifiers preserve their input contracts", () => {
   assert.deepEqual(parseVisitorIdentity({ role: "Faculty", code: "1234" }), { role: "Faculty", code: "1234" });
   assert.equal(typeof parseVisitorIdentity({ role: "Student", code: "1234" }), "string");
   assert.deepEqual(parseVisitorIdentity({ role: "Faculty", code: "12345" }), { role: "Faculty", code: "12345" });
+  for (const code of ["1000", "9999", "10000", "99999"]) {
+    assert.deepEqual(parseVisitorIdentity({ role: "Faculty", code }), { role: "Faculty", code });
+  }
   assert.deepEqual(parseVisitorIdentity({ role: "Student", code: "01234" }), { role: "Student", code: "01234" });
   for (const code of ["123", "123456", "0123", "01234", "12A34", "12 34", "1e4", "-1234", "1234.0"]) {
     assert.equal(typeof parseVisitorIdentity({ role: "Faculty", code }), "string", code);

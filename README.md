@@ -1,5 +1,7 @@
 # Library Management System - Technical Documentation Report
 
+> **Current Next.js application:** see [migration documentation](docs/NEXTJS_MIGRATION.md) and [faculty registration compatibility](docs/FACULTY_REGISTRATION_COMPATIBILITY.md). Faculty now use full 4- or 5-digit numeric IDs without leading zeros. The Flask-era description below is retained as historical documentation; it does not describe the current authentication or input rules.
+
 ## 1. Project Overview
 
 ### What this project does
