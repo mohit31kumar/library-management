@@ -4,8 +4,8 @@ import { lstat, readdir, realpath, rm, writeFile, readFile, mkdir, rename } from
 import { constants } from "node:fs";
 import { isWithinRoot, relativeWorkspacePath, safeFileName } from "./policy";
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
-const MAX_DOWNLOAD = 15 * 1024 * 1024;
+const MAX_UPLOAD = 100 * 1024 * 1024 * 1024;
+const MAX_DOWNLOAD = 100 * 1024 * 1024 * 1024;
 
 export function developerWorkspaceSetting(): string {
   if (process.env.DEVELOPER_PANEL_ENABLED !== "true") throw new Error("Developer panel is disabled.");

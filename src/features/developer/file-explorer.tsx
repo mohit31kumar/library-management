@@ -34,7 +34,8 @@ type FileEntry = {
 type Listing = { path: string; entries: FileEntry[]; truncated: boolean };
 type Sort = "name" | "type" | "size" | "modifiedAt";
 type Dialog =
-  { kind: "file" | "folder" } | { kind: "rename" | "delete"; entry: FileEntry };
+  | { kind: "file" | "folder" }
+  | { kind: "rename" | "delete"; entry: FileEntry };
 const empty: Listing = { path: "", entries: [], truncated: false };
 const formatSize = (n: number | null) =>
   n === null
@@ -369,28 +370,6 @@ export function FileExplorer({
 
   return (
     <>
-      <div className="dev-page-heading">
-        <div>
-          <span className="dev-eyebrow">DEVELOPER TOOLS</span>
-          <h1>Workspace explorer</h1>
-          <p>Manage files and folders in your configured workspace.</p>
-        </div>
-        <button
-          className="dev-btn primary"
-          type="button"
-          disabled={blocked}
-          onClick={() => picker.current?.click()}
-        >
-          <Upload size={16} /> Upload files
-        </button>
-        <input
-          ref={picker}
-          hidden
-          type="file"
-          multiple
-          onChange={(e) => void upload(e.target.files)}
-        />
-      </div>
       <section className="dev-explorer">
         <div className="dev-tree">
           <div className="dev-panel-heading">
@@ -484,6 +463,21 @@ export function FileExplorer({
               >
                 <FilePlus size={16} /> New file
               </button>
+              <button
+                className="dev-btn"
+                type="button"
+                disabled={blocked}
+                onClick={() => picker.current?.click()}
+              >
+                <Upload size={16} /> Upload files
+              </button>
+              <input
+                ref={picker}
+                hidden
+                type="file"
+                multiple
+                onChange={(e) => void upload(e.target.files)}
+              />
             </div>
             <label className="dev-search">
               <Search size={17} />

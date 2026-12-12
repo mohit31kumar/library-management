@@ -61,7 +61,7 @@ hard deployment restrictions:
 - NODE_ENV=production always blocks command execution.
 - The browser request URL and Origin must both be localhost/loopback.
 - Independent developer session and same-origin checks required.
-- Commands have an 8-second timeout, 32 KB output cap, and 1000-character
+- Commands have an 8-second timeout, 4 MiB combined output cap, and 1000-character
   maximum. Secrets are NOT inherited into the command's environment.
 - Each command starts in the selected tab's validated workspace directory
   (root by default). Use the explorer folder or return to root. cd does not

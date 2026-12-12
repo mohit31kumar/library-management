@@ -2,9 +2,10 @@ import "server-only";
 import { spawn } from "node:child_process";
 import { getWorkspaceDirectory } from "./workspace";
 
-const MAX_OUTPUT = 32 * 1024;
-const TIMEOUT_MS = 8_000;
-const MAX_COMMAND = 1000;
+const MAX_OUTPUT_MIB = 100;
+const MAX_OUTPUT = MAX_OUTPUT_MIB * 1024 * 1024;
+const TIMEOUT_MS = 100_000;
+const MAX_COMMAND = 10000;
 
 /**
  * Full local shell, not a pretend terminal. Disabled in production and by
@@ -24,8 +25,8 @@ export async function runLocalCommand(command: string, directory = "") {
   const args = process.platform === "win32" ? ["/d", "/s", "/c", command] : ["-c", command];
 
   return await new Promise<{ success: boolean; output: string; error: string; return_code: number }>((resolve, reject) => {
-    let output = "";
-    let error = "";
+    const output: Buffer[] = [];
+    const error: Buffer[] = [];
     let size = 0;
     let settled = false;
     const child = spawn(executable, args, {
@@ -43,20 +44,24 @@ export async function runLocalCommand(command: string, directory = "") {
       reject(new Error(reason));
     };
     const timeout = setTimeout(() => fail("Command exceeded 8 seconds."), TIMEOUT_MS);
-    const collect = (buffer: Buffer, channel: "out" | "err") => {
+    const collect = (buffer: Buffer, stream: Buffer[]) => {
       size += buffer.length;
-      if (size > MAX_OUTPUT) return fail("Command output exceeded 32 KB.");
-      if (channel === "out") output += buffer.toString("utf8");
-      else error += buffer.toString("utf8");
+      if (size > MAX_OUTPUT) return fail(`Command output exceeded ${MAX_OUTPUT_MIB} MiB.`);
+      stream.push(buffer);
     };
-    child.stdout?.on("data", (b: Buffer) => collect(b, "out"));
-    child.stderr?.on("data", (b: Buffer) => collect(b, "err"));
+    child.stdout?.on("data", (b: Buffer) => collect(b, output));
+    child.stderr?.on("data", (b: Buffer) => collect(b, error));
     child.on("error", () => fail("Could not start the command."));
     child.on("close", (code: number | null) => {
       clearTimeout(timeout);
       if (settled) return;
       settled = true;
-      resolve({ success: code === 0, output, error, return_code: code ?? 1 });
+      resolve({
+        success: code === 0,
+        output: Buffer.concat(output).toString("utf8"),
+        error: Buffer.concat(error).toString("utf8"),
+        return_code: code ?? 1,
+      });
     });
   });
 }

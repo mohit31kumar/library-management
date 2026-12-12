@@ -204,36 +204,7 @@ export function TerminalConsole({
 
   return (
     <>
-      <div className="dev-page-heading">
-        <div>
-          <span className="dev-eyebrow">DEVELOPER TOOLS</span>
-          <h1>Terminal</h1>
-          <p>
-            Manage local command sessions independently of your file browser.
-          </p>
-        </div>
-        <button
-          className="dev-btn primary"
-          type="button"
-          onClick={newTab}
-          disabled={tabs.length >= 6}
-        >
-          <Plus size={16} /> New terminal
-        </button>
-      </div>
-      <div
-        className={"dev-terminal-notice " + (configured ? "configured" : "")}
-        role="note"
-      >
-        <strong>
-          {configured ? "Local execution only" : "Terminal is disabled"}
-        </strong>
-        <span>
-          {configured
-            ? "This is a real shell, not a sandbox. Commands can access files outside the workspace. Each command runs separately (8-second timeout, 32 KB output limit); interactive programs and persistent shell state are not supported."
-            : "Enable DEVELOPER_TERMINAL_ENABLED=true only on a trusted development machine bound to 127.0.0.1. Execution is never available in production."}
-        </span>
-      </div>
+
       <section className="dev-terminal">
         <div className="dev-terminal-tabs">
           <div className="dev-tab-list" aria-label="Terminal sessions">
