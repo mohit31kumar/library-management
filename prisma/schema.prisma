@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  fullRegNo String   @id @map("full_reg_no")
+  name      String
+  branch    String?
+  year      String?
+
+  @@map("students")
+}
+
+model Faculty {
+  fullRegNo String   @id @map("full_reg_no")
+  name      String
+  email     String?
+
+  @@map("faculty")
+}
+
+model Log {
+  id         Int      @id @default(autoincrement())
+  fullRegNo  String   @map("full_reg_no")
+  name       String
+  branch     String?
+  year       String?
+  email      String?
+  entryDate  DateTime @db.Date @map("entry_date")
+  entryTime  DateTime @db.Time @map("entry_time")
+  exitDate   DateTime? @db.Date @map("exit_date")
+  exitTime   DateTime? @db.Time @map("exit_time")
+  role       String
+
+  @@map("logs")
+}
+
+model Password {
+  id   String @id
+  pass String
+
+  @@map("password")
+}
