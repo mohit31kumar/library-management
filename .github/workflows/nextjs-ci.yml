@@ -1,0 +1,27 @@
+name: Next.js foundation and database mapping checks
+
+on:
+  push:
+    branches: [new-application]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-nextjs:
+    name: Lint, typecheck, schema tests, and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate Next.js and database schema mappings
+        run: npm run check
+      # Live database connectivity is intentionally NOT tested in public CI.

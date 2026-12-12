@@ -1,350 +1,211 @@
-# Library Management System - Technical Documentation Report
+<div align="center">
 
-## 1. Project Overview
+# Library Management System
 
-### What this project does
-This is a comprehensive library management system designed to track visitor entries and exits at Poornima University Library. The system provides real-time monitoring of library occupancy, automated attendance logging, and administrative tools for data analysis and user management.
+**Digital visitor attendance · Live library analytics · Developer workspace**
 
-### Problem it solves
-- Manual tracking of library visitors is inefficient and error-prone
-- Lack of real-time visibility into library usage and occupancy
-- Difficulty in generating attendance reports and analytics
-- No automated system for managing student/faculty access during operating hours
-- Manual data entry for user management and log exports
+A self-hosted library attendance and operations platform for Poornima University.
 
-### Target users
-- **Students**: For self-service entry/exit logging
-- **Faculty**: For library access with different registration format
-- **Administrators/Librarians**: For monitoring, analytics, and data management
-- **IT/Dev Staff**: For system maintenance and file management
+![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=nextdotjs)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-MariaDB-4479A1?logo=mysql&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
 
-## 2. Tech Stack
+</div>
 
-### Frontend technology
-- **HTML5/CSS3**: Core UI structure and styling
-- **Vanilla JavaScript**: Client-side interactivity and AJAX calls
-- **Bootstrap 5**: Admin dashboard styling and responsive design
-- **Chart.js**: Data visualization for analytics
-- **Google Fonts (Jost)**: Typography
+## About the project
 
-### Backend technology
-- **Python Flask**: Web framework for all three applications
-  - Student interface (port 5000)
-  - Admin dashboard (port 5001) 
-  - Dev panel (port 5002)
-- **MySQL**: Primary database for user and log data
-- **APScheduler**: Background job scheduling for auto-exit functionality
+The Library Management System digitizes student and faculty entry and exit, tracks library occupancy, and provides librarians with attendance history, analytics and spreadsheet reports. It runs as one full-stack Next.js application backed by the existing MySQL/MariaDB database.
 
-### Database used
-- **MySQL 8.x** (via XAMPP stack)
-- Database name: `lib_main`
-- No ORM used - direct SQL queries with mysql.connector
+| Portal | Route | Purpose |
+| --- | --- | --- |
+| Visitor kiosk | `/` | Authenticated desk, student/faculty check-in and check-out, live statistics |
+| Admin | `/admin` | Protected analytics, live visitors, attendance history, Excel import/export and PDF reports |
+| Developer | `/developer` | Optional separately authenticated workspace explorer and local-only command console |
 
-### Third-party services
-- **XAMPP**: Local development stack (Apache + MySQL)
-- **Chart.js**: Client-side charting library
-- **pandas & openpyxl**: Data processing and Excel export
-- **jsPDF & html2canvas**: PDF generation capabilities
+## Architecture
 
-## 3. Architecture
-
-### Overall project structure
-The system consists of three independent Flask applications running on different ports:
-- **Student Portal** (port 5000): Public-facing entry/exit interface
-- **Admin Dashboard** (port 5001): Analytics and data management
-- **Dev Panel** (port 5002): File system management and terminal access
-
-### Folder structure explanation
+```mermaid
+flowchart LR
+    K[Visitor kiosk] --> N[Next.js App Router]
+    A[Admin dashboard] --> N
+    D[Developer workspace] --> N
+    N --> S[Server authentication and APIs]
+    S --> T[Attendance and analytics]
+    T --> M[(MySQL / MariaDB)]
+    S --> W[Restricted workspace]
+    J[Optional external scheduler] --> T
 ```
+
+**Stack:** Next.js, React, TypeScript, Tailwind CSS, Lucide, Recharts, Drizzle ORM, mysql2, ExcelJS and jsPDF. Node.js 22 or newer is required.
+
+## Current application workflow
+
+### Visitor attendance
+
+The original visitor interface is retained. A kiosk operator signs in, selects the visitor role and submits the registration code.
+
+```mermaid
+flowchart TD
+    L[Kiosk sign-in] --> R[Select Student or Faculty]
+    R --> V[Validate registration]
+    V --> F{Unique matching visitor?}
+    F -->|No| E[Show error]
+    F -->|Yes| C{Open attendance session?}
+    C -->|Yes| X[Record exit]
+    C -->|No| H{Entry hours 07:00 to 20:00 IST?}
+    H -->|Yes| I[Record entry]
+    H -->|No| E
+    X --> U[Refresh live statistics]
+    I --> U
+```
+
+| Role | Registration rule | Example |
+| --- | --- | --- |
+| Student | Last five digits, leading zeros allowed | `01234` |
+| Faculty | Full four- or five-digit number, no leading zeros | `1234`, `11234` |
+
+Faculty numbers are matched exactly. Attendance uses the role and full registration together, so overlapping digits and student/faculty identities remain independent. Ambiguous matches and conflicting open records are rejected for review. Exits are allowed outside entry hours.
+
+### Admin dashboard
+
+- Live occupancy, daily check-ins, unique visitors and average recorded stay.
+- Daily and role-based trends, hourly traffic, activity heatmap and department analytics.
+- Searchable, paginated attendance history with role filters.
+- Excel directory imports and exports, daily/date-range attendance exports and PDF analytics reports.
+- Mixed four- and five-digit faculty imports with validation and transactional upserts.
+
+### Developer workspace
+
+- Expandable folder tree, breadcrumbs, navigation history, search and sorting.
+- File/folder creation, rename, upload, download and confirmed deletion within a configured workspace.
+- Separate terminal interface with command tabs, history, output and exit status.
+- Disabled by default; the real shell is restricted to trusted loopback development, never LAN or production. Terminal tabs are not persistent shell sessions.
+
+## Getting started
+
+### 1. Obtain the application
+
+```bash
+git clone --branch new-application --single-branch https://github.com/mohit31kumar/library-management.git
+cd library-management
+```
+
+Prerequisites: Git (if cloning), internet access for dependency installation, and an existing compatible MySQL/MariaDB database. Use a sanitized test database first. Do not import real university data into an untrusted environment.
+
+### 2. Run setup
+
+| Linux | Windows (Command Prompt) |
+| --- | --- |
+| `chmod +x setup.sh start.sh` | `setup.bat` |
+| `./setup.sh` | |
+
+Setup checks Node.js, installs it if needed (nvm on Linux, winget on Windows), creates `.env.local` if missing and runs `npm install`. Linux requires curl for automatic Node installation. Reopen the Windows terminal if the Node installer has not refreshed PATH.
+
+### 3. Configure the environment
+
+Edit `.env.local` using [the example](.env.example). Set:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Scoped MySQL connection URL |
+| `KIOSK_LOGIN_ID`, `KIOSK_PASSWORD_HASH` | Visitor kiosk credentials |
+| `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD_HASH` | Independent admin credentials |
+| `SESSION_SECRET`, `ADMIN_SESSION_SECRET` | Separate random signing secrets, at least 32 characters each |
+| `APP_ORIGIN` | Exact browser origin when needed, particularly behind a proxy |
+
+Generate each signing secret separately:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Generate a salted scrypt password hash using a strong password supplied in an environment variable. On Linux (Bash):
+
+```bash
+read -rsp 'Password: ' LIBRARY_HASH_PASSWORD; echo
+export LIBRARY_HASH_PASSWORD
+node -e 'const c=require("node:crypto"),s=c.randomBytes(16).toString("hex"); console.log(s+":"+c.scryptSync(process.env.LIBRARY_HASH_PASSWORD,s,64).toString("hex"))'
+unset LIBRARY_HASH_PASSWORD
+```
+
+On Windows (PowerShell):
+
+```powershell
+$credential = Get-Credential -UserName library -Message "Enter a strong password"
+$env:LIBRARY_HASH_PASSWORD = $credential.GetNetworkCredential().Password
+node -e "const c=require('node:crypto'),s=c.randomBytes(16).toString('hex'); console.log(s+':'+c.scryptSync(process.env.LIBRARY_HASH_PASSWORD,s,64).toString('hex'))"
+Remove-Item Env:LIBRARY_HASH_PASSWORD
+```
+
+Repeat with different passwords for kiosk and admin; paste the respective outputs into the hash variables. Do not commit passwords, hashes or secrets. Use a least-privilege database account with required SELECT/INSERT/UPDATE permissions, not DDL or legacy password access.
+
+```bash
+npm run db:verify
+```
+
+### 4. Start on the local network
+
+| Linux | Windows |
+| --- | --- |
+| `./start.sh` | `start.bat` |
+
+The launchers run `npm run dev -- --hostname 0.0.0.0 --port 3000` and print available IPv4 addresses.
+
+```mermaid
+flowchart LR
+    P[Phone browser] --> LAN[Private Wi-Fi / LAN]
+    L[Laptop browser] --> LAN
+    K[Kiosk browser] --> LAN
+    LAN --> H[Host computer :3000]
+    H --> DB[(MySQL)]
+```
+
+On another device connected to the same network, open the host's printed LAN address, for example:
+
+- Visitor: `http://192.168.1.100:3000/`
+- Admin: `http://192.168.1.100:3000/admin`
+
+Allow inbound TCP 3000 on the private-network firewall if necessary. If login returns 403, set APP_ORIGIN to the exact LAN URL used by browsers and restart. Use the same origin consistently. No client-side installation is needed.
+
+> **Security:** The LAN launchers use development mode for HTTP cookie compatibility and explicitly disable the developer panel and terminal. HTTP is unencrypted; use only a trusted isolated test network. For institutional use, configure HTTPS, production build/start and appropriate access controls. Do not forward port 3000 to the internet.
+
+### Optional local developer workspace
+
+Follow [Developer workspace configuration](docs/PHASE_05_DEVELOPER.md) for a dedicated directory, separate credentials and loopback-only startup. Do not enable the shell on a network-bound server.
+
+### Optional automatic checkout
+
+Automatic cleanup is disabled by default. The proposed cutoff is 20:00 IST, subject to library approval. Review a dry run using `npm run attendance:cleanup` before enabling an external scheduler. See [cleanup configuration](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
+
+## Project structure
+
+```text
 library-management/
-├── start.bat                 # Windows batch script to launch all services
-├── Admin/                    # Admin dashboard application
-│   ├── admin.py             # Main Flask app (port 5001)
-│   ├── static/              # Static assets (CSS, JS, images)
-│   │   ├── sty.css
-│   │   └── js/
-│   │       ├── charts.js    # Chart rendering logic
-│   │       ├── export.js    # Export functionality
-│   │       ├── main.js      # Dashboard interactions
-│   │       └── stats.js     # Live stats updates
-│   └── templates/
-│       └── ind.html         # Admin dashboard template
-├── dev_panel/               # Developer maintenance panel
-│   ├── dev.py               # Flask app (port 5002)
-│   ├── static/
-│   │   └── css/
-│   │       └── style.css
-│   └── templates/
-│       ├── dev.html         # File manager interface
-│       └── login.html       # Dev panel authentication
-└── Students/                # Student entry/exit system
-    ├── index.html           # Main student interface
-    ├── script.js            # Client-side logic
-    ├── style.css            # UI styling
-    └── students.py          # Flask app (port 5000)
+├── src/
+│   ├── app/          # Pages and API routes
+│   ├── features/     # Portal UI and feature logic
+│   └── server/       # Authentication, database and services
+├── public/           # Static assets
+├── scripts/          # Database checks and maintenance
+├── tests/            # Automated regression tests
+├── docs/             # Technical documentation
+├── setup.sh / setup.bat
+├── start.sh / start.bat
+└── .env.example
 ```
 
-### State management
-- **Session-based**: Flask sessions for user state
-- **Database-driven**: All state persisted in MySQL
-- **Real-time updates**: AJAX polling for live statistics
-- **Cookie-based auth**: Dev panel authentication
+## Verification
 
-### API structure
-**Student APIs (port 5000):**
-- `POST /check`: Unified entry/exit handler
-- `POST /check-status`: Check user status without action
-- `POST /entry`: Explicit entry endpoint
-- `POST /exit`: Explicit exit endpoint
-- `POST /login`: Overlay login authentication
-- `GET /api/stats`: Live statistics data
+```bash
+npm run check
+```
 
-**Admin APIs (port 5001):**
-- `GET /api/live_stats`: Current occupancy and daily entries
-- `GET /api/active_users`: List of users currently inside
-- `GET /api/peak_hours_week`: Hourly entry distribution
-- `GET /api/daily_entries`: Last 7 days entry counts
-- `GET /api/weekly_entries`: Weekly aggregation
-- `GET /api/monthly_entries`: Monthly aggregation
-- `GET /api/user_history/<reg_no>`: Individual user logs
-- `POST /import/students`: Bulk student import from Excel
-- `POST /import/faculties`: Bulk faculty import from Excel
-- `GET /export/*`: Various data export endpoints
+Runs lint, TypeScript checks, automated tests and a production build. GitHub Actions runs the same checks. Automated tests do not replace live database, cross-device network and deployment validation.
 
-**Dev Panel APIs (port 5002):**
-- `POST /upload`: File upload to server
-- `POST /delete`: File/directory deletion
-- `GET /download`: File download
-- `POST /terminal`: Execute shell commands
+## Further documentation
 
-## 4. Core Features
-
-### Authentication system
-- **Student Portal**: No authentication required for basic entry/exit
-- **Admin Dashboard**: No authentication (open access)
-- **Dev Panel**: Password-based authentication stored in MySQL `password` table
-- **Role-based access**: Students use last 5 digits of reg number, Faculty use 4 digits
-
-### User roles
-- **Students**: Access via 5-digit registration code suffix
-- **Faculty**: Access via 4-digit registration code
-- **Administrators**: Full access to analytics and data management
-- **Dev Staff**: File system and terminal access
-
-### Library Entry workflow
-1. User selects role (Student/Faculty)
-2. Enters registration code (5 digits for students, 4 for faculty)
-3. System validates user exists in database
-4. Checks library operating hours (7 AM - 8 PM IST)
-5. Verifies user is not already inside
-6. Creates entry log with timestamp
-7. Updates live statistics
-
-### Library Exit workflow
-1. User provides same credentials used for entry
-2. System finds open entry log
-3. Validates role consistency
-4. Records exit timestamp
-5. Updates live statistics
-
-### Attendance/log tracking logic
-- **Real-time logging**: Entry/exit times recorded with IST timezone
-- **Auto-exit**: Scheduled job at 4:30 PM IST closes all open logs
-- **Startup cleanup**: Removes stale logs from previous days on app restart
-- **Duplicate prevention**: Users cannot enter if already inside
-- **Role validation**: Must exit with same role used for entry
-
-### Dashboard features
-- **Live statistics**: Current occupancy, daily entries
-- **Active users list**: Who's currently in the library
-- **Peak hours analysis**: Hourly entry distribution
-- **Historical charts**: Daily, weekly, monthly trends
-- **Data export**: Excel downloads for logs and user data
-- **Bulk import**: Excel upload for student/faculty data
-
-## 5. Database Design
-
-### Tables
-
-#### `students`
-| Field | Type | Description |
-|-------|------|-------------|
-| full_reg_no | VARCHAR | Complete student registration number |
-| name | VARCHAR | Student full name |
-| branch | VARCHAR | Academic branch/department |
-| year | VARCHAR | Academic year |
-
-#### `faculty`
-| Field | Type | Description |
-|-------|------|-------------|
-| full_reg_no | VARCHAR | Faculty registration number (4 digits) |
-| name | VARCHAR | Faculty full name |
-| email | VARCHAR | Faculty email address |
-
-#### `logs`
-| Field | Type | Description |
-|-------|------|-------------|
-| id | INT (AUTO_INCREMENT) | Primary key |
-| full_reg_no | VARCHAR | User registration number |
-| name | VARCHAR | User name |
-| branch | VARCHAR | Branch (for students) |
-| year | VARCHAR | Year (for students) |
-| email | VARCHAR | Email (for faculty) |
-| entry_date | DATE | Date of entry |
-| entry_time | TIME | Time of entry |
-| exit_date | DATE | Date of exit (NULL if still inside) |
-| exit_time | TIME | Time of exit (NULL if still inside) |
-| role | VARCHAR | 'Student' or 'Faculty' |
-
-#### `password`
-| Field | Type | Description |
-|-------|------|-------------|
-| id | VARCHAR | Login identifier |
-| pass | VARCHAR | Password hash/string |
-
-### Relationships
-- **logs.full_reg_no** references **students.full_reg_no** or **faculty.full_reg_no**
-- No foreign key constraints defined
-- Role field in logs determines which table to join
-
-## 6. Dependencies
-
-### Python Dependencies (via pip)
-- **Flask==2.x**: Web framework
-- **mysql-connector-python**: MySQL database driver
-- **pandas**: Data manipulation and Excel processing
-- **openpyxl**: Excel file handling
-- **APScheduler**: Background job scheduling
-- **pytz**: Timezone handling
-- **python-dateutil**: Date/time utilities
-
-### Frontend Dependencies (CDN)
-- **Bootstrap 5.3.0**: CSS framework
-- **Chart.js**: Chart rendering
-- **jsPDF 2.5.1**: PDF generation
-- **html2canvas 1.4.1**: HTML to canvas conversion
-- **Google Fonts**: Typography
-
-### System Dependencies
-- **XAMPP**: Apache web server and MySQL database
-- **Python 3.8+**: Runtime environment
-- **Windows OS**: Platform-specific (batch scripts)
-
-## 7. Current Implementation Status
-
-### Fully working
-- ✅ Student entry/exit system with validation
-- ✅ Real-time statistics and live updates
-- ✅ Admin dashboard with charts and analytics
-- ✅ Excel import/export functionality
-- ✅ Auto-exit scheduling at library closing time
-- ✅ Dev panel file management
-- ✅ Multi-role authentication (Student/Faculty)
-- ✅ Responsive web interfaces
-
-### Partially implemented
-- ⚠️ PDF export (libraries included but not fully integrated)
-- ⚠️ Advanced filtering in admin dashboard
-- ⚠️ Email notifications (faculty emails stored but not used)
-
-### Missing or incomplete
-- ❌ User registration/management interface
-- ❌ Password encryption (plain text storage)
-- ❌ API authentication/authorization
-- ❌ Database migrations/versioning
-- ❌ Unit tests and automated testing
-- ❌ Error logging and monitoring
-- ❌ Backup/restore functionality
-- ❌ User session management beyond basic auth
-
-## 8. Code Quality Analysis
-
-### Strengths
-- **Modular architecture**: Three separate applications for different concerns
-- **Real-time capabilities**: Live statistics and AJAX updates
-- **Data export flexibility**: Multiple formats and date ranges
-- **Timezone awareness**: Proper IST handling
-- **Error handling**: Try/catch blocks and user feedback
-- **Security basics**: Path validation in dev panel, input sanitization
-
-### Weaknesses
-- **No authentication on admin dashboard**: Open access to sensitive data
-- **Plain text passwords**: Security vulnerability
-- **No input validation**: Limited sanitization of user inputs
-- **Hardcoded credentials**: Database config in code
-- **No logging framework**: Print statements for debugging
-- **Mixed concerns**: Business logic mixed with presentation
-- **No testing**: Absence of automated tests
-
-### Security concerns
-- **Database credentials in source code**
-- **No HTTPS enforcement**
-- **Plain text password storage**
-- **No rate limiting on APIs**
-- **Open admin access**
-- **Command injection potential in dev panel**
-- **No CSRF protection**
-
-### Scalability concerns
-- **Single-threaded Flask apps**: No concurrency handling
-- **Direct database connections**: No connection pooling
-- **No caching layer**: All queries hit database
-- **File-based static serving**: Not optimized for production
-- **No load balancing**: Single instance per service
-
-## 9. Suggestions for Improvement
-
-### Performance improvements
-- Implement database connection pooling
-- Add Redis for caching frequently accessed data
-- Use async Flask (Quart) for better concurrency
-- Implement pagination for large data exports
-- Add database indexes on frequently queried fields
-- Use CDN for static assets
-
-### Structural improvements
-- Implement proper authentication/authorization
-- Add API versioning and documentation
-- Separate business logic into service layers
-- Implement proper logging with structured formats
-- Add database migrations (Alembic)
-- Create reusable components and utilities
-
-### Features that can be added
-- **User management interface**: Self-service profile updates
-- **Reservation system**: Book study rooms or equipment
-- **Mobile app**: React Native companion app
-- **Email notifications**: Entry/exit confirmations
-- **Advanced analytics**: ML-based usage predictions
-- **Integration APIs**: Campus-wide system integration
-- **Multi-language support**: Localization
-- **Accessibility features**: WCAG compliance
-
-## 10. Deployment Details
-
-### How the app is built and run
-1. **Prerequisites**: Install XAMPP, Python 3.8+, required Python packages
-2. **Database setup**: Create `lib_main` database in MySQL
-3. **Configuration**: Update database credentials in all Python files
-4. **Launch sequence**:
-   - Run `start.bat` to start XAMPP services
-   - Script automatically starts all three Flask applications
-   - Opens browser to student interface (localhost:5000)
-5. **Manual alternative**: Run each `python *.py` individually
-
-### Configuration needed
-- **Database**: Update `DB_CONFIG` in all Python files with actual MySQL credentials
-- **Paths**: Update hardcoded XAMPP paths in `start.bat` and `dev.py`
-- **Ports**: Ensure ports 5000-5002 are available
-- **Timezone**: System should be set to IST or adjust pytz usage
-- **Uploads**: Create `uploads` directory in Admin folder for Excel imports
-
-### Production considerations
-- Use production WSGI server (Gunicorn)
-- Implement reverse proxy (nginx)
-- Add SSL/TLS certificates
-- Set up database backups
-- Configure log rotation
-- Implement monitoring and alerting
-- Use environment variables for secrets
-- Set up CI/CD pipeline for deployments
+- [Admin dashboard and analytics](docs/ADMIN_REDESIGN_LIGHT.md)
+- [Faculty registration compatibility](docs/FACULTY_REGISTRATION_COMPATIBILITY.md)
+- [Developer workspace](docs/PHASE_05_DEVELOPER.md)
+- [Attendance cleanup](docs/PHASE_06_ATTENDANCE_CLEANUP.md)

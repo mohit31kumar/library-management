@@ -1,0 +1,12 @@
+# EXAMPLE ONLY — do not enable until cutoff and deployment are approved.
+[Unit]
+Description=Run library attendance cleanup daily at 20:05 Asia/Kolkata
+
+[Timer]
+OnCalendar=*-*-* 20:05:00 Asia/Kolkata
+Persistent=true
+AccuracySec=1min
+Unit=library-attendance-cleanup.service
+
+[Install]
+WantedBy=timers.target
