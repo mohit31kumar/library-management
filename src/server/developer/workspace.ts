@@ -1,6 +1,6 @@
 import "server-only";
 import path from "node:path";
-import { lstat, readdir, realpath, rm, writeFile, readFile } from "node:fs/promises";
+import { lstat, readdir, realpath, rm, writeFile, readFile, mkdir, rename } from "node:fs/promises";
 import { constants } from "node:fs";
 import { isWithinRoot, relativeWorkspacePath, safeFileName } from "./policy";
 
@@ -50,15 +50,16 @@ export async function listWorkspace(relativePath: string) {
   const items = await readdir(target.full, { withFileTypes: true });
   const data = await Promise.all(items.slice(0, 1001).map(async (item) => {
     const type = item.isSymbolicLink() ? "link" : item.isDirectory() ? "folder" : "file";
-    const size = type === "file" ? (await lstat(path.join(target.full, item.name))).size : null;
-    return { name: item.name, path: [...target.parts, item.name].join("/"), type, size };
+    const stat = await lstat(path.join(target.full, item.name));
+    const size = type === "file" ? stat.size : null;
+    return { name: item.name, path: [...target.parts, item.name].join("/"), type, size, modifiedAt: stat.mtime.toISOString() };
   }));
   return { path: target.parts.join("/"), entries: data.slice(0, 1000).sort((a, b) => (
     (a.type === "folder" ? 0 : 1) - (b.type === "folder" ? 0 : 1) || a.name.localeCompare(b.name)
   )), truncated: items.length > 1000 };
 }
 
-export async function uploadWorkspaceFile(folder: string, file: File): Promise<void> {
+async function uploadItem(folder: string, file: File): Promise<void> {
   safeFileName(file.name);
   if (!file.size || file.size > MAX_UPLOAD) throw new Error("Upload must be between 1 byte and 5 MB.");
   const directory = await resolveItem(folder);
@@ -69,7 +70,7 @@ export async function uploadWorkspaceFile(folder: string, file: File): Promise<v
   await writeFile(full, Buffer.from(await file.arrayBuffer()), { flag: "wx", mode: 0o600 });
 }
 
-export async function deleteWorkspaceItem(relativePath: string): Promise<void> {
+async function deleteItem(relativePath: string): Promise<void> {
   const target = await resolveItem(relativePath);
   if (!target.parts.length) throw new Error("Workspace root cannot be deleted.");
   await rm(target.full, { recursive: true, force: false, maxRetries: 0 });
@@ -81,4 +82,47 @@ export async function downloadWorkspaceFile(relativePath: string) {
   if (!stat.isFile() || stat.size > MAX_DOWNLOAD) throw new Error("File must be smaller than 15 MB.");
   const data = await readFile(target.full, { flag: constants.O_RDONLY | (constants.O_NOFOLLOW || 0) });
   return { name: path.basename(target.full), data };
+}
+
+/** New items are created exclusively and never overwrite existing files. */
+async function createItem(folder: string, name: string, type: "file" | "folder") {
+  safeFileName(name);
+  const directory = await resolveItem(folder);
+  if (!(await lstat(directory.full)).isDirectory()) throw new Error("Target is not a folder.");
+  const target = await resolveItem([...directory.parts, name].join("/"), true);
+  if (type === "folder") await mkdir(target.full, { mode: 0o700 });
+  else await writeFile(target.full, "", { flag: "wx", mode: 0o600 });
+}
+
+/** Serialize mutations within this process; the configured directory must be trusted. */
+let mutationQueue: Promise<unknown> = Promise.resolve();
+function mutate<T>(action: () => Promise<T>): Promise<T> {
+  const operation = mutationQueue.then(action);
+  mutationQueue = operation.catch(() => undefined);
+  return operation;
+}
+export const uploadWorkspaceFile = (folder: string, file: File) => mutate(() => uploadItem(folder, file));
+export const deleteWorkspaceItem = (relativePath: string) => mutate(() => deleteItem(relativePath));
+export const createWorkspaceItem = (folder: string, name: string, type: "file" | "folder") => mutate(() => createItem(folder, name, type));
+export function renameWorkspaceItem(relativePath: string, name: string): Promise<void> {
+  return mutate(async () => {
+    safeFileName(name);
+    const source = await resolveItem(relativePath);
+    if (!source.parts.length) throw new Error("Workspace root cannot be renamed.");
+    if (source.parts.at(-1) === name) return;
+    const target = await resolveItem([...source.parts.slice(0, -1), name].join("/"), true);
+    try {
+      await lstat(target.full);
+      throw Object.assign(new Error("An item already exists with that name."), { code: "EEXIST" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    await rename(source.full, target.full);
+  });
+}
+
+export async function getWorkspaceDirectory(relativePath: string): Promise<string> {
+  const target = await resolveItem(relativePath);
+  if (!(await lstat(target.full)).isDirectory()) throw new Error("Not a directory.");
+  return target.full;
 }
