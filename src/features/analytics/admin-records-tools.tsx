@@ -48,7 +48,7 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
 
-  useEffect(()=>{if(query!==undefined){setHistoryInput(query);setHistoryQuery(query);setHistoryPage(1);}},[query]);
+
   const reloadVisitors=useCallback(async()=>{setActive(await apiJSON<Page<Visitor>>("/api/admin/active?page="+activePage+"&size=10"));},[activePage]);
   useEffect(()=>{
     if(view!=="visitors")return;

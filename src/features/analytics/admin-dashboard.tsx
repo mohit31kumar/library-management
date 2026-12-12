@@ -204,7 +204,7 @@ export function AdminDashboard() {
             <AnalyticsPanels report={report}/>
           </>}
           {section==="visitors"&&<AdminRecordsTools view="visitors"/>}
-          {section==="history"&&<AdminRecordsTools view="history" query={historyQuery}/>}
+          {section==="history"&&<AdminRecordsTools key={historyQuery} view="history" query={historyQuery}/>}
           {section==="data"&&<AdminRecordsTools view="data"/>}
           <footer className="border-t border-[#e4eaf5] pt-5 text-xs leading-6 text-[#a2b1c5]">Library Management · Admin · Statistics are derived from existing attendance logs. No synthetic figures are displayed.</footer>
         </main>
