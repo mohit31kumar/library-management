@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-
-type Role = "Student" | "Faculty";
+import { parseVisitorIdentity, type VisitorRole } from "./validation";
 type VisitResult = { success: boolean; error?: string; message?: string };
 type Stats = {
   total_entries_today: number;
@@ -83,15 +82,21 @@ function mountLegacyStudentPortal(): () => void {
       step = 1;
     }, 400);
   }
+  function showEnrollment() {
+    const faculty = selectedRole !== 0;
+    enrollInput!.value = "";
+    enrollError!.textContent = "";
+    enrollInput!.placeholder = faculty ? "Enter 4 or 5 digit Faculty Reg. No." : "Enter last 5 digits of Reg. No.";
+    enrollInput!.setAttribute("aria-label", faculty ? "Full faculty registration number, 4 or 5 digits" : "Last 5 digits of student registration number");
+    showPanel(enrollment!);
+    enrollInput!.focus();
+    step = 2;
+  }
   function chooseRole(index: number) {
     if (!loggedIn || busy) return;
     selectedRole = index;
     for (const [i, role] of roles.entries()) role.classList.toggle("selected", i === index);
-    later(() => {
-      showPanel(enrollment!);
-      enrollInput!.focus();
-      step = 2;
-    }, 200);
+    later(showEnrollment, 200);
   }
   function handleUnauthorized() {
     loggedIn = false;
@@ -181,18 +186,17 @@ function mountLegacyStudentPortal(): () => void {
   }
   async function submitEntry() {
     if (busy || !loggedIn) return;
-    const role: Role = selectedRole === 0 ? "Student" : "Faculty";
-    const code = enrollInput!.value;
-    const requiredLength = role === "Student" ? 5 : 4;
-    if (!new RegExp("^[0-9]{" + requiredLength + "}$").test(code)) {
-      enrollError!.textContent = "Please enter exactly " + requiredLength + " digits.";
+    const role: VisitorRole = selectedRole === 0 ? "Student" : "Faculty";
+    const visitor = parseVisitorIdentity({ role, code: enrollInput!.value });
+    if (typeof visitor === "string") {
+      enrollError!.textContent = visitor;
       return;
     }
     busy = true;
     submitButton!.disabled = true;
     enrollError!.textContent = "";
     try {
-      const payload = JSON.stringify({ role, code });
+      const payload = JSON.stringify(visitor);
       const statusResponse = await fetch("/api/attendance/status", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: payload,
       });
@@ -235,8 +239,7 @@ function mountLegacyStudentPortal(): () => void {
   submitButton.addEventListener("click", () => { void submitEntry(); }, { signal });
   form.addEventListener("submit", (e) => { e.preventDefault(); void submitEntry(); }, { signal });
   enrollInput.addEventListener("input", () => {
-    const max = selectedRole === 0 ? 5 : 4;
-    enrollInput!.value = enrollInput!.value.replace(/\D/g, "").slice(0, max);
+    // Do not strip or truncate digits: malformed input could become another valid ID.
     enrollError!.textContent = "";
   }, { signal });
 
@@ -263,9 +266,7 @@ function mountLegacyStudentPortal(): () => void {
         roles.forEach((role, index) => role.classList.toggle("selected", index === selectedRole));
       } else if (event.key === "Enter") {
         event.preventDefault();
-        showPanel(enrollment!);
-        enrollInput!.focus();
-        step = 2;
+        showEnrollment();
       }
     } else if (step === 2 && event.key === "Enter") {
       event.preventDefault();
