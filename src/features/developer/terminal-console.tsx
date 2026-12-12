@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 type TerminalRecord = { id: number; command: string; output: string; error: string; code: number | null };
 type Result = { success: boolean; output?: string; error?: string; return_code?: number };
-export function TerminalConsole({ configured }: { configured: boolean }) {
+export function TerminalConsole({ configured }: { configured: boolean; workspaceDirectory?: string }) {
   const [command, setCommand] = useState("");
   const [records, setRecords] = useState<TerminalRecord[]>([]);
   const [history, setHistory] = useState<string[]>([]);

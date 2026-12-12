@@ -1,165 +1,186 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, File, FilePlus, Folder, FolderOpen, FolderPlus, HardDrive, Link2, LoaderCircle, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 
-type FileEntry = { name: string; path: string; type: "folder" | "file" | "link"; size: number | null };
-type FileListing = { path: string; entries: FileEntry[]; truncated: boolean };
-const empty: FileListing = { path: "", entries: [], truncated: false };
-const fmtSize = (n: number | null) => {
-  if (n === null) return "—";
-  if (n < 1024) return n + " B";
-  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
-  return (n / (1024 * 1024)).toFixed(1) + " MB";
-};
-export function FileExplorer() {
-  const [current, setCurrent] = useState("");
-  const [listing, setListing] = useState<FileListing>(empty);
+type FileEntry = { name: string; path: string; type: "folder" | "file" | "link"; size: number | null; modifiedAt: string };
+type Listing = { path: string; entries: FileEntry[]; truncated: boolean };
+type Sort = "name" | "type" | "size" | "modifiedAt";
+type Dialog = { kind: "file" | "folder" } | { kind: "rename" | "delete"; entry: FileEntry };
+const empty: Listing = { path: "", entries: [], truncated: false };
+const formatSize = (n: number | null) => n === null ? "—" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const parent = (path: string) => path.split("/").slice(0, -1).join("/");
+async function getListing(path: string, signal?: AbortSignal): Promise<Listing> {
+  const response = await fetch("/api/developer/files?path=" + encodeURIComponent(path), { signal, cache: "no-store" });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Unable to list folder.");
+  return result;
+}
+
+export function FileExplorer({ onDirectoryChange }: { onDirectoryChange: (path: string) => void }) {
+  const [navigation, setNavigation] = useState({ paths: [""], index: 0 });
+  const current = navigation.paths[navigation.index];
+  const [listing, setListing] = useState<Listing>(empty);
+  const [tree, setTree] = useState<Record<string, FileEntry[]>>({});
+  const [expanded, setExpanded] = useState<string[]>([""]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const fileCount = listing.entries.filter((entry) => entry.type === "file").length;
-  const folderCount = listing.entries.filter((entry) => entry.type === "folder").length;
-  const breadcrumb = current.split("/").filter(Boolean);
-  const goTo = (path: string) => {
-    setCurrent(path);
-    setSuccess("");
-    setError("");
-  };
-  const reload = useCallback(() => setRefreshKey((value) => value + 1), []);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("name");
+  const [ascending, setAscending] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [name, setName] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
+  const parts = current.split("/").filter(Boolean);
+  const selection = listing.path === current ? listing.entries.find(e => e.path === selected) : undefined;
+  const blocked = busy || loading;
+  const displayed = listing.path === current ? listing.entries : [];
+  const visible = displayed.filter(e => e.name.toLowerCase().includes(query.toLowerCase())).sort((a,b) => {
+    const folders = Number(b.type === "folder") - Number(a.type === "folder");
+    if (folders) return folders;
+    const order = sort === "size" ? (a.size ?? -1) - (b.size ?? -1) : a[sort].localeCompare(b[sort], undefined, { numeric: true });
+    return (ascending ? order : -order) || a.name.localeCompare(b.name);
+  });
 
+  function go(path: string) {
+    if (busy || path === current) return;
+    setSelected(null); setQuery(""); setError(""); setNotice("");
+    setNavigation(prev => ({ paths: [...prev.paths.slice(0, prev.index + 1), path], index: prev.index + 1 }));
+    setExpanded(prev => Array.from(new Set([...prev, "", ...path.split("/").filter(Boolean).map((_,i,a) => a.slice(0,i+1).join("/"))])));
+  }
+  function step(delta: number) {
+    if (busy) return;
+    setSelected(null); setQuery(""); setError(""); setNotice("");
+    setNavigation(prev => ({ ...prev, index: Math.max(0, Math.min(prev.paths.length - 1, prev.index + delta)) }));
+  }
+  function reload() { setRefresh(n => n+1); }
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
     async function load() {
       setLoading(true);
       try {
-        const response = await fetch("/api/developer/files?path=" + encodeURIComponent(current), { signal: controller.signal, cache: "no-store" });
-        const result: FileListing & { error?: string } = await response.json();
-        if (!response.ok) throw new Error(result.error || "Unable to list directory.");
-        if (active) { setListing(result); setError(""); }
+        const data = await getListing(current, controller.signal);
+        if (controller.signal.aborted) return;
+        setListing(data); setSelected(null);
+        setTree(prev => ({ ...prev, [current]: data.entries.filter(e => e.type === "folder") }));
+        onDirectoryChange(data.path);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "Unable to load workspace.");
-      } finally {
-        if (active) setLoading(false);
-      }
+        if (!controller.signal.aborted) { setListing({ ...empty, path: current }); setError(e instanceof Error ? e.message : "Unable to load workspace."); }
+      } finally { if (!controller.signal.aborted) setLoading(false); }
     }
     void load();
-    return () => { active = false; controller.abort(); };
-  }, [current, refreshKey]);
+    return () => controller.abort();
+  }, [current, refresh, onDirectoryChange]);
 
-  async function upload() {
-    if (!file || uploading) return;
-    setUploading(true); setError(""); setSuccess("");
-    const body = new FormData();
-    body.set("path", current);
-    body.set("file", file);
+  async function toggle(path: string) {
+    if (expanded.includes(path)) { setExpanded(prev => prev.filter(p => p !== path)); return; }
+    setExpanded(prev => [...prev, path]);
+    try { const data = await getListing(path); setTree(prev => ({ ...prev, [path]: data.entries.filter(e => e.type === "folder") })); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to expand folder."); setExpanded(prev => prev.filter(p => p !== path)); }
+  }
+  function openDialog(value: Dialog) {
+    setError(""); setNotice(""); setName(value.kind === "rename" ? value.entry.name : ""); setDialog(value);
+  }
+  useEffect(() => {
+    if (dialog && modal.current && !modal.current.open) {
+      modal.current.showModal();
+      modal.current.querySelector("input")?.focus();
+    }
+  }, [dialog]);
+  function closeDialog() { modal.current?.close(); setDialog(null); }
+  async function mutate(event: FormEvent) {
+    event.preventDefault();
+    if (!dialog || busy) return;
+    setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/developer/files/upload", { method: "POST", body });
-      const data: { success?: boolean; error?: string; message?: string } = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || "Upload failed.");
-      setSuccess(data.message || "File uploaded.");
-      setFile(null);
-      if (fileInput.current) fileInput.current.value = "";
-      reload();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
-    } finally { setUploading(false); }
+      const body = dialog.kind === "delete" ? { path: dialog.entry.path } : dialog.kind === "rename" ? { action: "rename", path: dialog.entry.path, name } : { action: "create", path: current, name, type: dialog.kind };
+      const response = await fetch(dialog.kind === "delete" ? "/api/developer/files/delete" : "/api/developer/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Operation failed.");
+      if (dialog.kind === "rename" || dialog.kind === "delete") {
+        const target = dialog.entry.path;
+        setTree(prev => Object.fromEntries(Object.entries(prev).filter(([p]) => p !== target && !p.startsWith(target + "/"))));
+        setExpanded(prev => prev.filter(p => p !== target && !p.startsWith(target + "/")));
+      }
+      setNotice(result.message || "Operation completed."); closeDialog(); reload();
+    } catch (e) { setError(e instanceof Error ? e.message : "Operation failed."); }
+    finally { setBusy(false); }
   }
-  async function remove(entry: FileEntry) {
-    const label = entry.type === "folder" ? "folder and all its contents" : "file";
-    if (!window.confirm("Permanently delete " + label + " \"" + entry.name + "\"? This cannot be undone.")) return;
-    setError(""); setSuccess("");
+  async function upload(files: FileList | null) {
+    if (!files?.length || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    const failures: string[] = []; let count = 0;
+    for (const file of Array.from(files)) {
+      try {
+        const body = new FormData(); body.set("path", current); body.set("file", file);
+        const response = await fetch("/api/developer/files/upload", { method: "POST", body });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Upload failed.");
+        count++;
+      } catch (e) { failures.push(file.name + ": " + (e instanceof Error ? e.message : "Upload failed.")); }
+    }
+    if (count) { setNotice(count + (count === 1 ? " file uploaded." : " files uploaded.")); reload(); }
+    if (failures.length) setError(failures.join(" · "));
+    if (picker.current) picker.current.value = "";
+    setBusy(false);
+  }
+  async function download(entry: FileEntry) {
+    if (blocked) return;
+    setBusy(true); setError("");
     try {
-      const response = await fetch("/api/developer/files/delete", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: entry.path }),
-      });
-      const data: { success?: boolean; error?: string; message?: string } = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || "Delete failed.");
-      setSuccess(data.message || "Deleted.");
-      reload();
-    } catch (e) { setError(e instanceof Error ? e.message : "Delete failed."); }
+      const response = await fetch("/api/developer/files/download?path=" + encodeURIComponent(entry.path), { cache: "no-store" });
+      if (!response.ok) { const result = await response.json(); throw new Error(result.error || "Download failed."); }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = entry.name; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Download failed."); }
+    finally { setBusy(false); }
   }
-  function download(entry: FileEntry) {
-    window.location.href = "/api/developer/files/download?path=" + encodeURIComponent(entry.path);
+  function treeItem(path: string, label: string, level: number) {
+    const isOpen = expanded.includes(path);
+    return <div key={path}>
+      <div className={"dev-tree-row" + (current === path ? " active" : "")} style={{ paddingLeft: 8 + level * 14 }}>
+        <button className="dev-tree-toggle" title={isOpen ? "Collapse " + label : "Expand " + label} aria-label={isOpen ? "Collapse " + label : "Expand " + label} aria-expanded={isOpen} type="button" disabled={busy} onClick={() => void toggle(path)}>{isOpen ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>
+        <button className="dev-tree-name" type="button" onClick={() => go(path)} disabled={busy} title={label}>{path ? isOpen ? <FolderOpen size={17}/> : <Folder size={17}/> : <HardDrive size={17}/>}<span>{label}</span></button>
+      </div>
+      {isOpen && (tree[path] || []).map(e => treeItem(e.path, e.name, level+1))}
+    </div>;
   }
+  const chooseSort = (key: Sort) => { if (sort === key) setAscending(a => !a); else { setSort(key); setAscending(true); } };
+  const icon = (entry: FileEntry) => entry.type === "folder" ? <Folder className="dev-folder-icon" size={21}/> : entry.type === "link" ? <Link2 size={19}/> : <File className="dev-file-icon" size={20}/>;
 
-  return <div className="space-y-5">
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-cyan-300">File management</p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white">Workspace explorer</h2>
-        <p className="mt-2 text-sm text-slate-400">Browse, upload, download or remove files in the configured workspace.</p>
-      </div>
-      <button type="button" onClick={reload} className="self-start rounded-xl border border-slate-700 bg-[#142235] px-4 py-2.5 text-sm font-medium text-slate-200 hover:border-cyan-400">
-        ↻ Refresh
-      </button>
-    </div>
-    <section className="rounded-2xl border border-slate-700/70 bg-[#111d2d]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 px-5 py-4">
-        <nav aria-label="Workspace breadcrumbs" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          <button type="button" onClick={() => goTo("")} className="font-semibold text-cyan-300 hover:text-cyan-200">⌂ workspace</button>
-          {breadcrumb.map((part, index) => <span key={index} className="inline-flex items-center gap-2">
-            <span className="text-slate-600">/</span>
-            <button type="button" onClick={() => goTo(breadcrumb.slice(0, index + 1).join("/"))} className="max-w-[180px] truncate text-slate-200 hover:text-cyan-300">{part}</button>
-          </span>)}
-        </nav>
-        <span className="rounded-full bg-white/5 px-3 py-1.5 text-xs text-slate-400">{folderCount} folders · {fileCount} files</span>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 px-5 py-4">
-        <p className="text-xs text-slate-400">Directory content · <span className="font-mono text-slate-300">{current || "/"}</span></p>
-        <button type="button" onClick={() => goTo(breadcrumb.slice(0, -1).join("/"))} disabled={!breadcrumb.length}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 disabled:opacity-30">↑ Parent folder</button>
-      </div>
-      {error && <p role="alert" className="mx-5 mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
-      {success && <p role="status" className="mx-5 mt-4 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-sm text-cyan-200">{success}</p>}
-      {loading ? <div className="p-10 text-center text-sm text-slate-400">Reading workspace...</div> : <div className="max-h-[510px] overflow-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 bg-[#182538] text-xs uppercase tracking-wider text-slate-400">
-            <tr><th className="px-5 py-3.5">Name</th><th className="px-5 py-3.5">Type</th><th className="px-5 py-3.5">Size</th><th className="px-5 py-3.5 text-right">Actions</th></tr>
-          </thead>
-          <tbody>
-            {listing.entries.map((entry) => <tr key={entry.path} className="border-t border-slate-700/40 transition hover:bg-white/[.025]">
-              <td className="max-w-[280px] px-5 py-4 text-slate-200">
-                <div className="flex items-center gap-3">
-                  <span aria-hidden="true" className={"text-lg " + (entry.type === "folder" ? "text-cyan-300" : "text-slate-400")}>
-                    {entry.type === "folder" ? "▣" : entry.type === "link" ? "↗" : "▤"}
-                  </span>
-                  {entry.type === "folder"
-                    ? <button type="button" className="min-w-0 truncate text-left font-semibold hover:text-cyan-300" onClick={() => goTo(entry.path)}>{entry.name}</button>
-                    : <span title={entry.name} className="truncate">{entry.name}</span>}
-                </div>
-              </td>
-              <td className="px-5 py-4 text-xs capitalize text-slate-400">{entry.type === "link" ? "Symlink · blocked" : entry.type}</td>
-              <td className="px-5 py-4 font-mono text-xs text-slate-400">{fmtSize(entry.size)}</td>
-              <td className="px-5 py-4">
-                <div className="flex justify-end gap-2">
-                  {entry.type === "file" && <button type="button" onClick={() => download(entry)} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-cyan-400">Download</button>}
-                  {entry.type !== "link" && <button type="button" onClick={() => { void remove(entry); }} className="rounded-lg border border-rose-500/20 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10">Delete</button>}
-                </div>
-              </td>
-            </tr>)}
-            {!listing.entries.length && <tr><td colSpan={4} className="px-5 py-12 text-center text-slate-400">This folder is empty.</td></tr>}
-          </tbody>
-        </table>
-        {listing.truncated && <p className="border-t border-slate-700/50 p-3 text-center text-xs text-amber-200">Showing first 1,000 entries only.</p>}
-      </div>}
-    </section>
-    <section className="rounded-2xl border border-slate-700/70 bg-[#111d2d] p-5">
-      <h3 className="text-base font-semibold text-white">Upload file</h3>
-      <p className="mt-2 text-sm text-slate-400">Save an existing file into this folder (5 MB maximum). Existing files are never overwritten.</p>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <input ref={fileInput} type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} aria-label="Choose file"
-          className="block min-w-0 flex-1 text-sm text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-cyan-300/10 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-cyan-200" />
-        <button type="button" disabled={!file || uploading} onClick={() => { void upload(); }}
-          className="rounded-xl bg-cyan-300 px-5 py-2.5 font-semibold text-[#0a1220] transition hover:bg-cyan-200 disabled:opacity-40">
-          {uploading ? "Uploading..." : "Upload file"}
-        </button>
+  return <>
+    <div className="dev-page-heading"><div><span className="dev-eyebrow">DEVELOPER TOOLS</span><h1>Workspace explorer</h1><p>Manage files and folders in your configured workspace.</p></div><button className="dev-btn primary" type="button" disabled={blocked} onClick={() => picker.current?.click()}><Upload size={16}/> Upload files</button><input ref={picker} hidden type="file" multiple onChange={e => void upload(e.target.files)}/></div>
+    <section className="dev-explorer">
+      <div className="dev-tree"><div className="dev-panel-heading"><strong>Folders</strong><button className="dev-icon-btn" type="button" title="Refresh current folder" aria-label="Refresh current folder" disabled={blocked} onClick={() => {setError(""); reload();}}><RefreshCw size={15}/></button></div><div className="dev-tree-content">{treeItem("", "Workspace", 0)}</div><div className="dev-tree-foot">Root-scoped workspace</div></div>
+      <div className="dev-file-pane">
+        <div className="dev-file-nav"><div className="dev-nav-arrows">
+          <button className="dev-icon-btn" type="button" title="Back" aria-label="Back" disabled={busy || navigation.index === 0} onClick={() => step(-1)}><ArrowLeft size={18}/></button>
+          <button className="dev-icon-btn" type="button" title="Forward" aria-label="Forward" disabled={busy || navigation.index === navigation.paths.length-1} onClick={() => step(1)}><ArrowRight size={18}/></button>
+          <button className="dev-icon-btn" type="button" title="Parent folder" aria-label="Parent folder" disabled={busy || !current} onClick={() => go(parent(current))}><ArrowUp size={18}/></button>
+        </div><nav className="dev-breadcrumb" aria-label="Workspace breadcrumbs"><button type="button" disabled={busy} onClick={() => go("")}>Workspace</button>{parts.map((part,i) => <span key={i}><ChevronRight size={14}/><button type="button" disabled={busy} onClick={() => go(parts.slice(0,i+1).join("/"))}>{part}</button></span>)}</nav></div>
+        <div className="dev-file-tools"><div className="dev-tool-group"><button className="dev-btn" type="button" disabled={blocked} onClick={() => openDialog({kind:"folder"})}><FolderPlus size={16}/> New folder</button><button className="dev-btn" type="button" disabled={blocked} onClick={() => openDialog({kind:"file"})}><FilePlus size={16}/> New file</button></div><label className="dev-search"><Search size={17}/><input aria-label="Search current folder" placeholder="Search files…" value={query} onChange={e => setQuery(e.target.value)}/>{query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15}/></button>}</label></div>
+        {!dialog && error && <div className="dev-alert error" role="alert">{error}</div>}
+        {notice && <div className="dev-alert success" role="status">{notice}</div>}
+        {busy && <div className="dev-alert" role="status"><LoaderCircle size={15} className="dev-spin"/> Working…</div>}
+        <div className="dev-table-wrap" aria-busy={loading}>
+          <table className="dev-file-table"><thead><tr>{([["name","Name"],["type","Type"],["size","Size"],["modifiedAt","Modified"]] as const).map(([key,label]) => <th key={key} aria-sort={sort === key ? ascending ? "ascending" : "descending" : "none"}><button type="button" onClick={() => chooseSort(key)}>{label}{sort === key && <ChevronDown size={13} style={{transform:ascending?"none":"rotate(180deg)"}}/>}</button></th>)}<th>Actions</th></tr></thead>
+          <tbody>{loading ? <tr><td colSpan={5} className="dev-empty"><LoaderCircle className="dev-spin" size={25}/> Reading workspace…</td></tr> : visible.length ? visible.map(entry => <tr key={entry.path} className={selected === entry.path ? "selected" : ""} onClick={() => setSelected(entry.path)} onDoubleClick={() => entry.type === "folder" && go(entry.path)}>
+            <td><button className="dev-filename" type="button" onClick={e => {setSelected(entry.path); if(entry.type==="folder" && e.detail === 0) go(entry.path);}} title={entry.name}>{icon(entry)}<span>{entry.name}</span></button></td><td>{entry.type === "link" ? "Blocked link" : entry.type === "folder" ? "Folder" : "File"}</td><td>{formatSize(entry.size)}</td><td>{new Date(entry.modifiedAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</td>
+            <td><div className="dev-row-actions" onClick={e => e.stopPropagation()}>{entry.type !== "link" && <><button className="dev-icon-btn" type="button" title={"Rename "+entry.name} aria-label={"Rename "+entry.name} disabled={blocked} onClick={() => openDialog({kind:"rename",entry})}><Pencil size={15}/></button>{entry.type === "file" && <button className="dev-icon-btn" type="button" title={"Download "+entry.name} aria-label={"Download "+entry.name} disabled={blocked} onClick={() => void download(entry)}><Download size={16}/></button>}<button className="dev-icon-btn danger" type="button" title={"Delete "+entry.name} aria-label={"Delete "+entry.name} disabled={blocked} onClick={() => openDialog({kind:"delete",entry})}><Trash2 size={16}/></button></>}</div></td>
+          </tr>) : <tr><td colSpan={5} className="dev-empty"><FolderOpen size={34}/><strong>{error ? "Folder unavailable" : query ? "No matching items" : "This folder is empty"}</strong><span>{query ? "Try another search." : "Create a file or folder, or upload files."}</span></td></tr>}</tbody></table>
+        </div>
+        <div className="dev-file-status"><span>{visible.length} of {displayed.length} items{listing.truncated ? " · First 1,000 entries only" : ""}</span><span>{selection ? "Selected: "+ selection.name+" · "+formatSize(selection.size) : "Double-click folder to open · Upload ≤ 5 MB"}</span></div>
       </div>
     </section>
-  </div>;
+    <dialog ref={modal} className="dev-dialog" onCancel={e => {if(busy)e.preventDefault(); else closeDialog();}}>
+      {dialog && <form onSubmit={mutate}><div className="dev-dialog-heading"><h2>{dialog.kind === "delete" ? "Delete item?" : dialog.kind === "rename" ? "Rename item" : "New "+dialog.kind}</h2><button type="button" className="dev-icon-btn" aria-label="Close" disabled={busy} onClick={closeDialog}><X size={20}/></button></div>
+      {dialog.kind === "delete" ? <p>Permanently delete <strong>{dialog.entry.name}</strong>{dialog.entry.type === "folder" ? " and all its contents" : ""}? This cannot be undone.</p> : <label className="dev-form-label">Name<input required maxLength={180} value={name} onChange={e => setName(e.target.value)} placeholder="Enter a name"/></label>}
+      {error && <div role="alert" className="dev-alert error">{error}</div>}<div className="dev-dialog-actions"><button className="dev-btn" type="button" disabled={busy} onClick={closeDialog}>Cancel</button><button className={"dev-btn "+(dialog.kind==="delete"?"delete":"primary")} type="submit" disabled={busy || (dialog.kind!=="delete" && !name.trim())}>{busy ? "Working…" : dialog.kind === "delete" ? "Delete" : dialog.kind === "rename" ? "Rename" : "Create"}</button></div></form>}
+    </dialog>
+  </>;
 }
