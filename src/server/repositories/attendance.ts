@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, eq, isNull } from "drizzle-orm";
 
 import { getDatabase } from "../db/client";
+import type { VisitorRole } from "@/features/attendance/validation";
 import { faculty, logs, students } from "../db/schema";
 
 /**
@@ -27,11 +28,11 @@ export async function findFacultyByFullRegistration(fullRegNo: number) {
   return person ?? null;
 }
 
-export async function findOpenLog(fullRegNo: string) {
+export async function findOpenLog(fullRegNo: string, role: VisitorRole) {
   const [log] = await getDatabase()
     .select()
     .from(logs)
-    .where(and(eq(logs.fullRegNo, fullRegNo), isNull(logs.exitDate)))
+    .where(and(eq(logs.fullRegNo, fullRegNo), eq(logs.role, role), isNull(logs.exitDate)))
     .limit(1);
   return log ?? null;
 }

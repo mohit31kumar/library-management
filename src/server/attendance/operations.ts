@@ -14,7 +14,7 @@ type UserRow = RowDataPacket & {
 type OpenLogRow = RowDataPacket & { id: number; role: VisitorRole | null };
 type CountRow = RowDataPacket & { value: number };
 type HourRow = RowDataPacket & { hour: number | null };
-type InsideRow = RowDataPacket & { full_reg_no: string; name: string | null };
+type InsideRow = RowDataPacket & { full_reg_no: string; name: string | null; role: VisitorRole | null };
 type Lookup = { user: UserRow } | { error: string };
 
 async function findUser(connection: PoolConnection, visitor: VisitorIdentity, lock: boolean): Promise<Lookup> {
@@ -28,6 +28,19 @@ async function findUser(connection: PoolConnection, visitor: VisitorIdentity, lo
   return { user: rows[0] };
 }
 
+// Unknown legacy roles cannot be safely assigned to a visitor. Include them
+// so that the operation fails closed rather than creating or closing the wrong log.
+async function findOpenLogs(connection: PoolConnection, fullRegNo: string, role: VisitorRole, lock: boolean) {
+  const [rows] = await connection.query<OpenLogRow[]>(
+    "SELECT id, role FROM logs WHERE full_reg_no = ? AND (role = ? OR role IS NULL OR role NOT IN ('Student','Faculty')) AND exit_date IS NULL ORDER BY id DESC LIMIT 2" + (lock ? " FOR UPDATE" : ""),
+    [fullRegNo, role],
+  );
+  return rows;
+}
+function hasConflictingLogs(open: OpenLogRow[], role: VisitorRole): boolean {
+  return open.length > 1 || open.some(log => log.role !== role);
+}
+
 /** Authorization is verified in the route, not here. */
 export async function getVisitorStatus(visitor: VisitorIdentity) {
   const connection = await getPool().getConnection();
@@ -35,11 +48,8 @@ export async function getVisitorStatus(visitor: VisitorIdentity) {
     const lookup = await findUser(connection, visitor, false);
     if ("error" in lookup) return { success: false, error: lookup.error };
     const fullRegNo = String(lookup.user.full_reg_no);
-    const [open] = await connection.query<OpenLogRow[]>(
-      "SELECT id, role FROM logs WHERE full_reg_no = ? AND exit_date IS NULL LIMIT 2",
-      [fullRegNo],
-    );
-    if (open.length > 1) return { success: false, error: "Conflicting attendance records. Please contact the librarian." };
+    const open = await findOpenLogs(connection, fullRegNo, visitor.role, false);
+    if (hasConflictingLogs(open, visitor.role)) return { success: false, error: "Conflicting attendance records. Please contact the librarian." };
     return { success: true, user_name: lookup.user.name ?? "Visitor", user_inside: open.length === 1 };
   } finally {
     connection.release();
@@ -47,7 +57,7 @@ export async function getVisitorStatus(visitor: VisitorIdentity) {
 }
 
 export type CheckResult = { success: boolean; error?: string; message?: string; action?: "entry" | "exit" };
-export async function checkVisitor(visitor: VisitorIdentity): Promise<CheckResult> {
+export async function checkVisitor(visitor: VisitorIdentity, getClock = indiaClock): Promise<CheckResult> {
   const connection = await getPool().getConnection();
   try {
     await connection.beginTransaction();
@@ -60,24 +70,17 @@ export async function checkVisitor(visitor: VisitorIdentity): Promise<CheckResul
     }
     const user = lookup.user;
     const fullRegNo = String(user.full_reg_no);
-    const [open] = await connection.query<OpenLogRow[]>(
-      "SELECT id, role FROM logs WHERE full_reg_no = ? AND exit_date IS NULL ORDER BY id DESC LIMIT 2 FOR UPDATE",
-      [fullRegNo],
-    );
-    if (open.length > 1) {
+    const open = await findOpenLogs(connection, fullRegNo, visitor.role, true);
+    if (hasConflictingLogs(open, visitor.role)) {
       await connection.rollback();
       return { success: false, error: "Conflicting attendance records. Please contact the librarian." };
     }
-    const clock = indiaClock();
+    const clock = getClock();
     const name = user.name ?? "Visitor";
     if (open.length === 1) {
-      if (open[0].role !== visitor.role) {
-        await connection.rollback();
-        return { success: false, error: "Exit denied. You entered as " + open[0].role + " and must exit with the same role." };
-      }
       const [updated] = await connection.execute<ResultSetHeader>(
-        "UPDATE logs SET exit_date = ?, exit_time = ? WHERE id = ? AND exit_date IS NULL",
-        [clock.date, clock.time, open[0].id],
+        "UPDATE logs SET exit_date = ?, exit_time = ? WHERE id = ? AND full_reg_no = ? AND role = ? AND exit_date IS NULL",
+        [clock.date, clock.time, open[0].id, fullRegNo, visitor.role],
       );
       if (updated.affectedRows !== 1) throw new Error("Attendance update conflict");
       await connection.commit();
@@ -108,7 +111,7 @@ export async function getLiveStats() {
     "SELECT COUNT(*) AS value FROM logs WHERE entry_date = ?", [today],
   );
   const [unique] = await db.query<CountRow[]>(
-    "SELECT COUNT(DISTINCT full_reg_no) AS value FROM logs WHERE entry_date = ?", [today],
+    "SELECT COUNT(DISTINCT COALESCE(role, 'Unknown'), full_reg_no) AS value FROM logs WHERE entry_date = ?", [today],
   );
   const [inside] = await db.query<CountRow[]>(
     "SELECT COUNT(*) AS value FROM logs WHERE exit_date IS NULL",
@@ -127,10 +130,10 @@ export async function getLiveStats() {
 
 export async function getInsideVisitors() {
   const [rows] = await getPool().query<InsideRow[]>(
-    "SELECT full_reg_no, name FROM logs WHERE exit_date IS NULL ORDER BY entry_date DESC, entry_time DESC LIMIT 500",
+    "SELECT full_reg_no, name, role FROM logs WHERE exit_date IS NULL ORDER BY entry_date DESC, entry_time DESC LIMIT 500",
   );
   return rows.map((row) => ({
-    code: String(row.full_reg_no).slice(-5),
+    code: row.role === "Faculty" ? String(row.full_reg_no) : String(row.full_reg_no).slice(-5),
     name: row.name ?? "",
   }));
 }
