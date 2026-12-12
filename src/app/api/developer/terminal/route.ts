@@ -6,7 +6,7 @@ import { localTerminalAllowed } from "@/server/developer/policy";
 import { runLocalCommand } from "@/server/developer/terminal";
 
 export const runtime = "nodejs";
-const inputSchema = z.object({ command: z.string().max(1000) });
+const inputSchema = z.object({ command: z.string().max(1000), cwd: z.string().max(1024).default("") });
 export async function POST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!isDeveloper(request)) return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 401, headers });
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   const body = inputSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ success: false, error: "Invalid command." }, { status: 400, headers });
   try {
-    const result = await runLocalCommand(body.data.command);
+    const result = await runLocalCommand(body.data.command, body.data.cwd);
     return NextResponse.json(result, { headers });
   } catch {
     return NextResponse.json({

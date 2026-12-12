@@ -1,6 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
-import { getWorkspaceRoot } from "./workspace";
+import { getWorkspaceDirectory } from "./workspace";
 
 const MAX_OUTPUT = 32 * 1024;
 const TIMEOUT_MS = 8_000;
@@ -13,13 +13,13 @@ const MAX_COMMAND = 1000;
  * IMPORTANT: cwd does not sandbox a shell. This is for a trusted LOCAL machine
  * only, never for a public or multi-tenant server.
  */
-export async function runLocalCommand(command: string) {
+export async function runLocalCommand(command: string, directory = "") {
   if (process.env.DEVELOPER_TERMINAL_ENABLED !== "true" || process.env.NODE_ENV === "production") {
     throw new Error("Local terminal disabled.");
   }
   if (!command.trim()) return { success: true, output: "", error: "", return_code: 0 };
   if (command.length > MAX_COMMAND || command.includes("\0")) throw new Error("Command is too long or invalid.");
-  const cwd = await getWorkspaceRoot();
+  const cwd = await getWorkspaceDirectory(directory);
   const executable = process.platform === "win32" ? (process.env.ComSpec || "cmd.exe") : "/bin/sh";
   const args = process.platform === "win32" ? ["/d", "/s", "/c", command] : ["-c", command];
 

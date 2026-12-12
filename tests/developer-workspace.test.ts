@@ -8,6 +8,7 @@ test("workspace file operations preserve root boundaries and existing files", ()
     const os = require("node:os");
     const path = require("node:path");
     const w = require("./src/server/developer/workspace.ts");
+    const terminal = require("./src/server/developer/terminal.ts");
     (async () => {
       const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "library-workspace-"));
       const root = path.join(tmp, "root");
@@ -35,6 +36,16 @@ test("workspace file operations preserve root boundaries and existing files", ()
         await assert.rejects(w.renameWorkspaceItem("link", "other"));
         await assert.rejects(w.getWorkspaceDirectory("link"));
         assert.equal(await w.getWorkspaceDirectory("archive"), path.join(root, "archive"));
+        process.env.DEVELOPER_TERMINAL_ENABLED = "true";
+        process.env.NODE_ENV = "development";
+        const command = await terminal.runLocalCommand(process.platform === "win32" ? "cd" : "pwd", "archive");
+        assert.equal(command.success, true);
+        assert.equal(command.return_code, 0);
+        assert.equal(command.output.trim(), path.join(root, "archive"));
+        await assert.rejects(terminal.runLocalCommand("pwd", "../"));
+        await assert.rejects(terminal.runLocalCommand("pwd", "link"));
+        process.env.NODE_ENV = "production";
+        await assert.rejects(terminal.runLocalCommand("pwd", "archive"));
         await w.deleteWorkspaceItem("archive");
         assert.equal((await w.listWorkspace("")).entries.length, 1);
       } finally { await fs.rm(tmp, { recursive: true, force: true }); }
