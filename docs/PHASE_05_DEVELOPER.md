@@ -11,7 +11,7 @@ All seven experiences are available in the new Next.js workspace:
 - Developer login: /developer/login
 - Modern file explorer and console: /developer
 - Dedicated auth APIs: /api/developer/auth/login and /logout
-- File listing, upload, delete and download: /api/developer/files/*
+- File listing, creation, renaming, upload, delete and download: /api/developer/files/*
 - Terminal command execution: /api/developer/terminal
 
 This is a feature-based React/Next.js implementation, not copied old HTML.
@@ -33,7 +33,13 @@ This is a feature-based React/Next.js implementation, not copied old HTML.
 - The application's process OS user needs appropriate permissions ONLY there.
 - Rejects absolute paths and traversal; checks directory boundaries,
   symlinks, and disallows removing the root itself.
-- Upload: 5 MB maximum, no overwriting. Download: 15 MB maximum.
+- Upload: 5 MB maximum per file, no overwriting. Download: 15 MB maximum.
+- Create an empty file or folder; rename files/folders in place. Root rename is
+  blocked, and conflicting names are rejected. Operations are serialized within
+  a server process, not across external processes.
+- Explorer: expandable directory tree, navigation history, parent/breadcrumb
+  navigation, per-directory search, sortable metadata, selection, row actions,
+  multiple uploads, and explicit destructive confirmation.
 - Delete: irreversible, requires UI confirmation. It may recursively delete
   all contents of a selected folder.
 - Listing: first 1000 entries per directory; symbolic links are blocked.
@@ -57,8 +63,16 @@ hard deployment restrictions:
 - Independent developer session and same-origin checks required.
 - Commands have an 8-second timeout, 32 KB output cap, and 1000-character
   maximum. Secrets are NOT inherited into the command's environment.
-- Each command starts in the workspace root. cd does not persist between
-  commands, matching the old request-per-command behavior.
+- Each command starts in the selected tab's validated workspace directory
+  (root by default). Use the explorer folder or return to root. cd does not
+  persist between commands, matching the request-per-command behavior.
+- Up to six independent browser tabs, each with its own input, recent command
+  history, directory and transcript. Commands execute one at a time in the UI.
+  Output can be copied or cleared; auto-scroll can be toggled. Pending commands
+  display running state and completed commands show the exit code and elapsed time.
+- These tabs are command histories, not persistent shells or PTYs. They do not
+  survive a browser refresh. A Stop/Kill control is intentionally absent because
+  the bounded one-shot runner cannot reliably terminate all descendants.
 
 IMPORTANT: A shell with cwd inside a workspace is NOT a sandbox. Commands
 can access other files and start subprocesses. The timeout applies to the
@@ -98,11 +112,13 @@ authorization. This phase does NOT provide that.
 
 ## Verification boundaries
 - Offline tests validate path and terminal execution policy.
-- GitHub Actions tests run without developer credentials and without shell
-  execution, and compile the UI and routes.
-- Running live shell commands or mutating a real filesystem were deliberately
-  NOT part of the GitHub Actions verification.
-- UI browser screenshots and manual file operations remain necessary.
+- Automated tests use an isolated temporary directory and verify create, rename,
+  collisions, traversal, symlink blocking, upload/download/delete, timestamps,
+  local command working directories, and production terminal rejection.
+- GitHub Actions compiles the UI and routes without live database connectivity.
+- Local authenticated HTTP and Chromium smoke checks use only temporary test
+  files and local credentials; they cover the redesigned explorer and terminal,
+  not production deployment.
 - The student page UI/files, admin module, original dev_panel Flask and main
   branch remain unchanged.
 
