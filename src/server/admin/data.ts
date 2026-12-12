@@ -1,12 +1,10 @@
 import "server-only";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
-import { indiaClock, formatPeakHour } from "@/features/attendance/time";
 import type { ImportKind, ImportedRow } from "./validation";
 
 type CountRow = RowDataPacket & { value: number };
 type DataRow = RowDataPacket & Record<string, string | number | null>;
-type SeriesRow = RowDataPacket & { label: string; entries: number };
 type ActiveRow = RowDataPacket & {
   full_reg_no: string; name: string | null; branch: string | null;
   year: string | null; role: string | null; entry_time: string | null; email: string | null;
@@ -19,46 +17,12 @@ type HistoryRow = RowDataPacket & {
 const LIMIT_EXPORT = 20_000;
 const pool = () => getPool();
 
-export async function getAdminDashboard() {
-  const today = indiaClock().date;
-  const [[active], [entries], [visitors], [peakToday], [peakWeek], [daily], [weekly], [monthly]] = await Promise.all([
-    pool().query<CountRow[]>("SELECT COUNT(*) AS value FROM logs WHERE exit_date IS NULL"),
-    pool().query<CountRow[]>("SELECT COUNT(*) AS value FROM logs WHERE entry_date = ?", [today]),
-    pool().query<CountRow[]>("SELECT COUNT(DISTINCT full_reg_no) AS value FROM logs WHERE entry_date = ?", [today]),
-    pool().query<(RowDataPacket & { hour: number | null })[]>(
-      "SELECT HOUR(entry_time) AS hour FROM logs WHERE entry_date = ? GROUP BY HOUR(entry_time) ORDER BY COUNT(*) DESC, hour DESC LIMIT 1",
-      [today]),
-    pool().query<SeriesRow[]>(
-      "SELECT CONCAT(LPAD(HOUR(entry_time), 2, '0'), ':00') AS label, COUNT(*) AS entries FROM logs WHERE entry_date >= DATE_SUB(?, INTERVAL 6 DAY) AND entry_date <= ? AND entry_time IS NOT NULL GROUP BY HOUR(entry_time) ORDER BY HOUR(entry_time)",
-      [today, today]),
-    pool().query<SeriesRow[]>(
-      "SELECT DATE_FORMAT(entry_date, '%Y-%m-%d') AS label, COUNT(*) AS entries FROM logs WHERE entry_date IS NOT NULL AND entry_date <= ? GROUP BY entry_date ORDER BY entry_date DESC LIMIT 7", [today]),
-    pool().query<SeriesRow[]>(
-      "SELECT YEARWEEK(entry_date, 3) AS label, COUNT(*) AS entries FROM logs WHERE entry_date IS NOT NULL AND entry_date <= ? GROUP BY YEARWEEK(entry_date, 3) ORDER BY YEARWEEK(entry_date, 3) DESC LIMIT 4", [today]),
-    pool().query<SeriesRow[]>(
-      "SELECT DATE_FORMAT(entry_date, '%Y-%m') AS label, COUNT(*) AS entries FROM logs WHERE entry_date IS NOT NULL AND entry_date <= ? GROUP BY DATE_FORMAT(entry_date, '%Y-%m') ORDER BY label DESC LIMIT 12", [today]),
-  ]);
-  return {
-    inside: Number(active[0]?.value ?? 0),
-    todayEntries: Number(entries[0]?.value ?? 0),
-    uniqueVisitors: Number(visitors[0]?.value ?? 0),
-    peakToday: formatPeakHour(peakToday[0]?.hour),
-    charts: {
-      peak: peakWeek.map((r) => ({ label: String(r.label), entries: Number(r.entries) })),
-      daily: daily.slice().reverse().map((r) => ({ label: String(r.label), entries: Number(r.entries) })),
-      weekly: weekly.slice().reverse().map((r) => ({ label: String(r.label), entries: Number(r.entries) })),
-      monthly: monthly.slice().reverse().map((r) => ({ label: String(r.label), entries: Number(r.entries) })),
-    },
-    updatedAt: new Date().toISOString(),
-  };
-}
-
 export async function getActiveUsers(page: number, size: number) {
   const offset = (page - 1) * size;
   const [[totals], [rows]] = await Promise.all([
-    pool().query<CountRow[]>("SELECT COUNT(*) AS value FROM logs WHERE exit_date IS NULL"),
+    pool().query<CountRow[]>("SELECT COUNT(*) AS value FROM logs WHERE exit_date IS NULL AND exit_time IS NULL"),
     pool().query<ActiveRow[]>(
-      "SELECT full_reg_no, name, branch, year, role, TIME_FORMAT(entry_time, '%H:%i:%s') AS entry_time, email FROM logs WHERE exit_date IS NULL ORDER BY entry_date DESC, entry_time DESC, id DESC LIMIT ? OFFSET ?",
+      "SELECT full_reg_no, name, branch, year, role, TIME_FORMAT(entry_time, '%H:%i:%s') AS entry_time, email FROM logs WHERE exit_date IS NULL AND exit_time IS NULL ORDER BY entry_date DESC, entry_time DESC, id DESC LIMIT ? OFFSET ?",
       [size, offset],
     ),
   ]);
