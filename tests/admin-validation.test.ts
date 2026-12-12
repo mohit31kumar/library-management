@@ -22,11 +22,17 @@ test("student import preserves existing original header keys", () => {
   ]);
   assert.deepEqual(rows, [{ full_reg_no: "2026/00123", name: "Test Student", branch: "CSE", year: "2026" }]);
 });
-test("faculty import enforces legacy registration and email constraints", () => {
+test("faculty import accepts both lengths and preserves email constraints", () => {
   const rows = validateImportRecords("faculty", [
     { full_reg_no: "1234", name: "Test Faculty", email: "user@poornima.edu.in" },
+    { full_reg_no: "11234", name: "New Faculty", email: "new@poornima.edu.in" },
+    { full_reg_no: "21234", name: "Other Faculty", email: null },
   ]);
-  assert.equal(rows[0].full_reg_no, "1234");
+  assert.deepEqual(rows.map(row => row.full_reg_no), ["1234", "11234", "21234"]);
+  for (const bad of ["0123", "01234", "123456", "1e4", "12A34", "1234.0"]) {
+    assert.throws(() => validateImportRecords("faculty", [{ full_reg_no: bad }]), /Faculty registration/);
+  }
+  assert.throws(() => validateImportRecords("faculty", [{full_reg_no:"11234"}, {full_reg_no:"11234"}]), /Duplicate registration/);
   assert.throws(() => validateImportRecords("faculty", [
     { full_reg_no: "12", name: "Test Faculty", email: "user@poornima.edu.in" },
   ]));

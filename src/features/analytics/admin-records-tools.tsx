@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { HistoryRole } from "@/server/admin/history-query";
 import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, FileSpreadsheet, Search, Users } from "lucide-react";
 
 type Visitor = { full_reg_no: string; name: string | null; role: string | null; branch: string | null; year: string | null; entry_time: string | null };
@@ -37,7 +38,8 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
   const [active,setActive]=useState<Page<Visitor>>({items:[],total:0,page:1,size:10});
   const [historyPage,setHistoryPage]=useState(1);
   const [historyInput,setHistoryInput]=useState(query||"");
-  const [historyQuery,setHistoryQuery]=useState(query||"");
+  const [historyRole,setHistoryRole]=useState<HistoryRole>("All");
+  const [historyQuery,setHistoryQuery]=useState<{code:string;role:HistoryRole}>({code:query||"",role:"All"});
   const [history,setHistory]=useState<Page<History>>({items:[],total:0,page:1,size:10});
   const [date,setDate]=useState(todayIST);
   const [start,setStart]=useState(todayIST);
@@ -59,9 +61,9 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
     return()=>{alive=false;clearInterval(interval);};
   },[view,reloadVisitors]);
   useEffect(()=>{
-    if(view!=="history"||!historyQuery)return;
+    if(view!=="history"||!historyQuery.code)return;
     let alive=true;
-    void apiJSON<Page<History>>("/api/admin/history?reg="+encodeURIComponent(historyQuery)+"&page="+historyPage+"&size=10")
+    void apiJSON<Page<History>>("/api/admin/history?reg="+encodeURIComponent(historyQuery.code)+"&role="+historyQuery.role+"&page="+historyPage+"&size=10")
       .then(result=>{if(alive){setHistory(result);setError("");}})
       .catch(err=>{if(alive)setError(err instanceof Error?err.message:"History unavailable.");});
     return()=>{alive=false;};
@@ -105,11 +107,12 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
       <Pager page={activePage} setPage={setActivePage} total={active.total}/>
     </section>}
     {view==="history"&&<section className={shell+" overflow-hidden"}>
-      <form className="flex flex-wrap gap-3 p-5" onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setError("");setHistoryPage(1);setHistory({items:[],total:0,page:1,size:10});setHistoryQuery(historyInput.trim());}}>
-        <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-3 text-[#92a2b8]" size={17}/><input className={control+" pl-10"} value={historyInput} onChange={e=>setHistoryInput(e.target.value)} required placeholder="Student or faculty registration code" aria-label="Registration code"/></div>
+      <form className="flex flex-wrap gap-3 p-5" onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setError("");setHistoryPage(1);setHistory({items:[],total:0,page:1,size:10});setHistoryQuery({code:historyInput.trim(),role:historyRole});}}>
+        <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-3 text-[#92a2b8]" size={17}/><input className={control+" pl-10"} value={historyInput} onChange={e=>setHistoryInput(e.target.value)} required placeholder={historyRole==="Faculty"?"Full 4 or 5 digit faculty registration":"Student or faculty registration code"} aria-label="Registration code"/></div>
+        <select className={control+" !w-auto"} aria-label="Visitor role" value={historyRole} onChange={e=>setHistoryRole(e.target.value as HistoryRole)}><option value="All">All roles</option><option value="Student">Student</option><option value="Faculty">Faculty</option></select>
         <button className={button} type="submit">Search history</button>
       </form>
-      <Table columns={["Registration","Name","Role","Entry date","Entry time","Exit date","Exit time"]} rows={history.items.map(v=>({key:String(v.id),values:[v.full_reg_no,v.name,v.role,v.entry_date,v.entry_time,v.exit_date,v.exit_time]}))} empty={historyQuery?"No matching attendance records":"Enter a registration code to search"}/>
+      <Table columns={["Registration","Name","Role","Entry date","Entry time","Exit date","Exit time"]} rows={history.items.map(v=>({key:String(v.id),values:[v.full_reg_no,v.name,v.role,v.entry_date,v.entry_time,v.exit_date,v.exit_time]}))} empty={historyQuery.code?"No matching attendance records":"Enter a registration code to search"}/>
       <Pager page={historyPage} setPage={setHistoryPage} total={history.total}/>
     </section>}
     {view==="data"&&<div className="grid gap-5 xl:grid-cols-2">
@@ -125,6 +128,7 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
       {(["students","faculty"] as const).map(kind=><section key={kind} className={shell+" p-6"}>
         <div className="mb-4 flex items-center gap-3"><span className="rounded-xl bg-[#e8f4ff] p-2 text-[#4187f4]"><ArrowUpFromLine size={19}/></span><div><h3 className="font-semibold capitalize text-[#2a3d5b]">Import {kind}</h3><p className="text-xs text-[#91a0b5]">Transactional upsert · 2 MB / 2,000 rows maximum</p></div></div>
         <p className="mb-4 text-xs text-[#8191a9]">Exact Excel headers: {kind==="students"?"full_reg_no, name, branch, year":"full_reg_no, name, email"}</p>
+        {kind==="faculty"&&<p className="mb-3 text-xs text-[#62748c]">Use the full 4- or 5-digit registration number, without leading zeros. Both lengths may be imported together.</p>}
         <input type="file" accept=".xlsx" aria-label={"Choose "+kind+" workbook"} key={kind+(files[kind]?"selected":"empty")} onChange={e=>setFiles(prev=>({...prev,[kind]:e.target.files?.[0]||null}))} className="block w-full text-xs text-[#8291a9] file:mr-4 file:rounded-lg file:border-0 file:bg-[#edf5ff] file:px-4 file:py-2 file:font-semibold file:text-[#3477ed]"/>
         <button className={button+" mt-5 w-full"} type="button" disabled={!files[kind]||uploading!==null} onClick={()=>{void importFile(kind);}}>{uploading===kind?"Importing…":"Import "+kind}</button>
       </section>)}

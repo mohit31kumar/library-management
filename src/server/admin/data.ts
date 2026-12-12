@@ -2,6 +2,7 @@ import "server-only";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
 import type { ImportKind, ImportedRow } from "./validation";
+import { historyPredicate, type HistoryRole } from "./history-query";
 
 type CountRow = RowDataPacket & { value: number };
 type DataRow = RowDataPacket & Record<string, string | number | null>;
@@ -29,13 +30,9 @@ export async function getActiveUsers(page: number, size: number) {
   return { items: rows, total: Number(totals[0]?.value ?? 0), page, size };
 }
 
-export async function getUserHistory(code: string, page: number, size: number) {
+export async function getUserHistory(code: string, page: number, size: number, role: HistoryRole = "All") {
   const offset = (page - 1) * size;
-  const suffix = /^\d{4,5}$/.test(code);
-  const where = suffix
-    ? "((role = 'Student' AND RIGHT(full_reg_no, 5) = ?) OR (role = 'Faculty' AND RIGHT(full_reg_no, 4) = ?))"
-    : "full_reg_no = ?";
-  const args: Array<string | number> = suffix ? [code, code] : [code];
+  const { where, args } = historyPredicate(code, role);
   const [[total], [rows]] = await Promise.all([
     pool().query<CountRow[]>("SELECT COUNT(*) AS value FROM logs WHERE " + where, args),
     pool().query<HistoryRow[]>(

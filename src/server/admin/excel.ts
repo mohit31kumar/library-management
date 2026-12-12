@@ -32,6 +32,13 @@ export async function parseImportWorkbook(kind: ImportKind, file: File) {
       if (value !== null && typeof value === "object") {
         throw new Error("Unsupported cell value at row " + rowNumber + ".");
       }
+      // Excel may store 01234 as numeric 1234 with a zero-padding format.
+      // Reject ambiguous display-only faculty IDs rather than updating 1234.
+      if (kind === "faculty" && expected[index] === "full_reg_no" &&
+          typeof value === "number" && /^0+$/.test(cell.numFmt ?? "") &&
+          cell.numFmt.length > String(value).length) {
+        throw new Error("Faculty registration cannot have leading zeros at row " + rowNumber + ".");
+      }
       data[expected[index]] = value === null ? null : String(value ?? "");
     }
     if (Object.values(data).every((v) => v === null || v === "")) continue;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isFacultyRegistration } from "@/features/attendance/validation";
 
 export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(value + "T00:00:00Z");
@@ -28,10 +29,12 @@ export function validateImportRecords(kind: ImportKind, rows: readonly Record<st
   if (!rows.length || rows.length > 2_000) throw new Error("Import must contain 1–2000 data rows");
   const seen = new Set<string>();
   return rows.map((row, index) => {
-    const registration = asSafeText(row.full_reg_no, kind === "faculty" ? 4 : 20, false);
+    const registration = kind === "faculty"
+      ? (typeof row.full_reg_no === "string" ? row.full_reg_no.trim() : "")
+      : asSafeText(row.full_reg_no, 20, false);
     if (!registration) throw new Error("Missing registration at row " + (index + 2));
-    if (kind === "faculty" && (!/^\d{4}$/.test(registration) || Number(registration) < 1000)) {
-      throw new Error("Faculty registration must be 4 digits at row " + (index + 2));
+    if (kind === "faculty" && !isFacultyRegistration(registration)) {
+      throw new Error("Faculty registration must be 4 or 5 digits with no leading zero at row " + (index + 2));
     }
     if (kind === "students" && !/^[A-Za-z0-9/-]+$/.test(registration)) {
       throw new Error("Invalid student registration at row " + (index + 2));
