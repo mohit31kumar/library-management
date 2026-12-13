@@ -10,6 +10,7 @@ import { useStudentKiosk } from "./hooks/use-student-kiosk";
 
 export function StudentPanel() {
   const kiosk = useStudentKiosk();
+  const creditsInteractive = kiosk.loggedIn && kiosk.flow.phase === "roles" && !kiosk.busy;
   return (
     <div className="legacy-student-root" style={{ height: "100%" }}>
       <KioskClock />
@@ -63,7 +64,7 @@ export function StudentPanel() {
             void kiosk.submitEntry();
           }}
         />
-        <DeveloperCredits />
+        <DeveloperCredits key={creditsInteractive ? "active" : "inactive"} interactive={creditsInteractive} />
       </div>
     </div>
   );
