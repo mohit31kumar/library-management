@@ -1,0 +1,156 @@
+/*
+ * Option A — refined frosted glass.
+ * Paint-only overrides for the student/faculty kiosk. Keep the legacy
+ * stylesheet, original photo/logo, dimensions, positions and transitions.
+ * All selectors are scoped so the admin and developer panels are unaffected.
+ */
+.legacy-student-root {
+  --kiosk-glass: rgba(115, 139, 162, 0.24);
+  --kiosk-glass-border: rgba(216, 231, 247, 0.32);
+  --kiosk-dialog-glass: rgba(30, 47, 64, 0.64);
+  --kiosk-control-glass: rgba(224, 235, 248, 0.14);
+  --kiosk-divider: rgba(225, 237, 249, 0.20);
+  --kiosk-muted: #dbe6f3;
+  --kiosk-text: #f8fbff;
+  --kiosk-blue: #60a5fa;
+  --kiosk-primary: #2563eb;
+}
+
+.legacy-student-root #date-time-container,
+.legacy-student-root .page-title,
+.legacy-student-root .summary-panel,
+.legacy-student-root .live-status-panel {
+  background: var(--kiosk-glass);
+  border-color: var(--kiosk-glass-border);
+  color: var(--kiosk-text);
+  backdrop-filter: blur(14px) saturate(105%);
+  -webkit-backdrop-filter: blur(14px) saturate(105%);
+  box-shadow: 0 4px 20px rgba(8, 20, 36, 0.12);
+}
+
+/* The clock retains its original subtle blue tint. */
+.legacy-student-root #date-time-container {
+  background: rgba(72, 108, 157, 0.30);
+}
+
+.legacy-student-root #digital-clock,
+.legacy-student-root .summary-item span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.legacy-student-root #digital-clock,
+.legacy-student-root .page-title h1 {
+  text-shadow: 0 1px 3px rgba(11, 22, 38, 0.24);
+}
+
+.legacy-student-root #digital-date,
+.legacy-student-root .developer-credits {
+  color: var(--kiosk-muted);
+}
+
+.legacy-student-root .summary-item,
+.legacy-student-root .live-status-panel th,
+.legacy-student-root .live-status-panel td {
+  border-bottom-color: var(--kiosk-divider);
+}
+
+/* Keep the table's existing sticky header and scrolling behavior. */
+.legacy-student-root .live-status-panel thead th {
+  background: #425a6b;
+  color: var(--kiosk-text);
+}
+
+.legacy-student-root .table-container::-webkit-scrollbar-track {
+  background: rgba(224, 235, 248, 0.08);
+}
+
+.legacy-student-root .table-container::-webkit-scrollbar-thumb {
+  background: rgba(224, 235, 248, 0.32);
+}
+
+.legacy-student-root .table-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(224, 235, 248, 0.49);
+}
+
+/* Shared treatment for the existing login, role and enrollment states. */
+.legacy-student-root .login-box,
+.legacy-student-root .login-panel {
+  background: var(--kiosk-dialog-glass);
+  color: var(--kiosk-text);
+  box-shadow: 0 6px 24px rgba(8, 20, 36, 0.18),
+    inset 0 0 0 1px var(--kiosk-glass-border);
+  backdrop-filter: blur(20px) saturate(105%);
+  -webkit-backdrop-filter: blur(20px) saturate(105%);
+}
+
+.legacy-student-root .login-box {
+  border-color: var(--kiosk-glass-border);
+}
+
+.legacy-student-root .role-option,
+.legacy-student-root .reason-option {
+  background: var(--kiosk-control-glass);
+  border-color: rgba(216, 231, 247, 0.18);
+  color: var(--kiosk-text);
+}
+
+.legacy-student-root .role-option.selected,
+.legacy-student-root .reason-option.selected {
+  background: rgba(37, 99, 235, 0.48);
+  border-color: var(--kiosk-blue);
+}
+
+.legacy-student-root .role-option.hovered,
+.legacy-student-root .reason-option.hovered {
+  background: rgba(71, 129, 205, 0.35);
+  border-color: var(--kiosk-blue);
+}
+
+.legacy-student-root .login-box input,
+.legacy-student-root #enrollInput {
+  background: rgba(14, 27, 44, 0.44);
+  color: var(--kiosk-text);
+  box-shadow: inset 0 0 0 1px var(--kiosk-glass-border);
+}
+
+.legacy-student-root .login-box input::placeholder,
+.legacy-student-root #enrollInput::placeholder {
+  color: var(--kiosk-muted);
+  opacity: 1;
+}
+
+.legacy-student-root .login-box button,
+.legacy-student-root #submitBtn {
+  background: var(--kiosk-primary);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.25);
+}
+
+.legacy-student-root .login-box button:hover,
+.legacy-student-root #submitBtn:hover,
+.legacy-student-root #submitBtn:focus {
+  background: #1d4ed8;
+}
+
+.legacy-student-root .login-box button:disabled,
+.legacy-student-root #submitBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.legacy-student-root #login-error,
+.legacy-student-root #enrollError {
+  color: #fecaca;
+}
+
+.legacy-student-root .logo:focus-visible,
+.legacy-student-root button:focus-visible,
+.legacy-student-root input:focus-visible {
+  outline: 2px solid var(--kiosk-blue);
+  outline-offset: 2px;
+}
+
+.legacy-student-root #toast {
+  box-shadow: 0 4px 16px rgba(8, 20, 36, 0.22),
+    inset 0 0 0 1px rgba(225, 237, 249, 0.25);
+}

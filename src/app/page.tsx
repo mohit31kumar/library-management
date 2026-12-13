@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { StudentPortalController } from "@/features/attendance/student-portal-controller";
 import { studentMarkup } from "@/features/attendance/student-markup";
+import "@/features/attendance/student-frosted.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
