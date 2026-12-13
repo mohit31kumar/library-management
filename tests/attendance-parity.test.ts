@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StudentPanel } from "../src/features/attendance/student-panel";
 import { LiveVisitors } from "../src/features/attendance/components/live-visitors";
+import { DeveloperCredits } from "../src/features/attendance/components/developer-credits";
 import { indiaClock, isEntryAllowed, endOfIndiaDay, formatPeakHour } from "../src/features/attendance/time";
 import { parseVisitorIdentity } from "../src/features/attendance/validation";
 
@@ -100,4 +101,19 @@ test("React visitor rows escape names and registration codes rather than injecti
   assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<img src=x"));
+});
+
+test("developer credits disclose all original developer names and batches without exposing hidden controls", () => {
+  const markup = renderToStaticMarkup(createElement(DeveloperCredits, { interactive: true }));
+  assert.match(markup, /data-expanded="false"/);
+  assert.match(markup, /<button[^>]+class="credits-signature"[^>]+aria-expanded="false"/);
+  const panelId = markup.match(/aria-controls="([^"]+)"/)?.[1];
+  assert.ok(panelId && markup.includes('id="' + panelId + '"'));
+  assert.ok(markup.includes('aria-hidden="true" inert=""'));
+  for (const name of ["Sameer", "Aryan Gaikwad", "Kshitij", "Mohit Kumar", "B.Tech AIML · 2024–28", "BCA · 2024–27", "Under the supervision of Dr. Vipin Khatri"]) {
+    assert.ok(markup.includes(name), name);
+  }
+  assert.ok(markup.includes('aria-label="Close developer credits"'));
+  const inactive = renderToStaticMarkup(createElement(DeveloperCredits, { interactive: false }));
+  assert.match(inactive, /<button[^>]+class="credits-signature"[^>]+disabled=""/);
 });

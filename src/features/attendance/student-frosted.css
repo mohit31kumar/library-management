@@ -165,3 +165,232 @@
   box-shadow: 0 4px 16px rgba(8, 20, 36, 0.22),
     inset 0 0 0 1px rgba(225, 237, 249, 0.25);
 }
+
+/* Option A + D — bottom-centred developer signature and disclosure.
+ * The fixed-position legacy footer remains independent of kiosk geometry.
+ */
+.legacy-student-root .developer-credits {
+  width: min(600px, calc(100vw - 24px));
+  bottom: 15px;
+  z-index: 12;
+  text-align: left;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.legacy-student-root .credits-signature,
+.legacy-student-root .credits-panel {
+  background: rgba(41, 62, 79, 0.82);
+  border: 1px solid var(--kiosk-glass-border);
+  border-radius: 16px;
+  color: var(--kiosk-text);
+  backdrop-filter: blur(18px) saturate(105%);
+  -webkit-backdrop-filter: blur(18px) saturate(105%);
+  box-shadow: 0 5px 24px rgba(8, 20, 36, 0.22);
+}
+
+.legacy-student-root .credits-signature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(490px, 100%);
+  margin: 0 auto;
+  padding: 9px 13px;
+  gap: 13px;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.legacy-student-root .credits-signature:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.legacy-student-root .credits-signature:not(:disabled):hover,
+.legacy-student-root .developer-credits[data-expanded="true"] .credits-signature {
+  background: rgba(52, 76, 94, 0.92);
+  border-color: rgba(216, 231, 247, 0.55);
+}
+
+.legacy-student-root .credits-code-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--kiosk-divider);
+  border-radius: 9px;
+  background: var(--kiosk-control-glass);
+  color: var(--kiosk-text);
+}
+
+.legacy-student-root .credits-signature-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding-left: 13px;
+  border-left: 1px solid var(--kiosk-divider);
+}
+
+.legacy-student-root .credits-label,
+.legacy-student-root .credits-supervisor {
+  color: var(--kiosk-muted);
+  font-size: 12px;
+}
+
+.legacy-student-root .credits-signature-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.legacy-student-root .credits-chevron {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border-left: 1px solid var(--kiosk-divider);
+  padding-left: 12px;
+  flex-shrink: 0;
+}
+
+.legacy-student-root .credits-chevron svg {
+  transition: transform 200ms ease;
+}
+
+.legacy-student-root .developer-credits[data-expanded="true"] .credits-chevron svg {
+  transform: rotate(180deg);
+}
+
+.legacy-student-root .credits-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: 100%;
+  padding: 14px 20px 12px;
+  max-height: max(160px, calc(50dvh - 180px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(0.98);
+  transform-origin: bottom center;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 200ms ease, visibility 0s linear 200ms;
+}
+
+.legacy-student-root .developer-credits[data-expanded="true"] .credits-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.legacy-student-root .credits-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.legacy-student-root .credits-panel-header h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.legacy-student-root .credits-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--kiosk-text);
+  cursor: pointer;
+}
+
+.legacy-student-root .credits-close:hover {
+  background: var(--kiosk-control-glass);
+}
+
+.legacy-student-root .credits-team {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.legacy-student-root .credits-developer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--kiosk-divider);
+}
+
+.legacy-student-root .credits-developer-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.legacy-student-root .credits-developer-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.legacy-student-root .credits-developer-copy > span {
+  color: var(--kiosk-muted);
+  font-size: 13px;
+}
+
+.legacy-student-root .credits-mentor {
+  padding-top: 10px;
+  text-align: center;
+  color: var(--kiosk-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .legacy-student-root .credits-signature {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .legacy-student-root .credits-signature-copy {
+    padding-left: 8px;
+  }
+
+  .legacy-student-root .credits-signature-copy strong {
+    font-size: 13px;
+  }
+
+  .legacy-student-root .credits-chevron {
+    padding-left: 8px;
+  }
+
+  .legacy-student-root .credits-panel {
+    padding: 12px;
+    max-height: min(55dvh, 380px);
+  }
+
+  .legacy-student-root .credits-team {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legacy-student-root .credits-signature,
+  .legacy-student-root .credits-chevron svg,
+  .legacy-student-root .credits-panel {
+    transition: none;
+  }
+}
