@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { saveDownload, XLSX_MIME } from "./reports/download-response";
 import { panel, control, primary as button, secondary } from "./admin-ui";
 import type { HistoryRole } from "@/server/admin/history-query";
 import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, FileSpreadsheet, Search, Users } from "lucide-react";
@@ -81,7 +82,10 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
     return()=>{alive=false;controller.abort();};
   },[view,historyQuery,historyPage]);
 
+  const dayValid=!!date;
+  const rangeValid=!!start&&!!end&&start<=end&&(Date.parse(end)-Date.parse(start))/86400000<=365;
   async function download(kind:"students"|"faculty"|"daily"|"range"){
+    if(busy||(kind==="daily"&&!dayValid)||(kind==="range"&&!rangeValid))return;
     const params=new URLSearchParams({kind});
     if(kind==="daily")params.set("date",date);
     if(kind==="range"){params.set("start",start);params.set("end",end);}
@@ -89,11 +93,8 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
     try{
       const response=await fetch("/api/admin/export?"+params.toString(),{cache:"no-store"});
       if(response.status===401){router.push("/admin/login");return;}
-      if(!response.ok){const result=await response.json().catch(()=>({})) as {error?:string};throw new Error(result.error||"Export failed.");}
-      const name=response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1]||"library-report.xlsx";
-      const href=URL.createObjectURL(await response.blob());
-      const a=document.createElement("a");a.href=href;a.download=name;document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(href),1000);setNotice("Excel file downloaded.");
+      await saveDownload(response,XLSX_MIME,"library-report.xlsx");
+      setNotice("Excel file generated. Download requested.");
     }catch(e){setError(e instanceof Error?e.message:"Export failed.");}
     finally{setBusy(false);}
   }
@@ -129,9 +130,9 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
     {view==="data"&&<div className="grid gap-5 xl:grid-cols-2">
       <section className={shell+" p-6"}><div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-[#e9f3ff] p-2 text-[#3d86f7]"><ArrowDownToLine size={19}/></span><div><h3 className="font-semibold text-[#2a3d5b]">Attendance exports</h3><p className="text-xs text-slate-600">Visits with an entry or recorded exit in the selected dates (IST)</p></div></div>
         <label className="text-xs font-medium text-[#62748c]">Daily report<input type="date" className={control+" mt-2"} value={date} onChange={e=>setDate(e.target.value)}/></label>
-        <button className={button+" mt-3 w-full"} type="button" disabled={busy} onClick={()=>{void download("daily");}}>Download daily XLSX</button>
+        <button className={button+" mt-3 w-full"} type="button" disabled={busy||!dayValid} onClick={()=>{void download("daily");}}>Download daily XLSX</button>
         <div className="mt-6 grid gap-3 min-[480px]:grid-cols-2"><label className="text-xs font-medium text-[#62748c]">From<input type="date" className={control+" mt-2"} value={start} onChange={e=>setStart(e.target.value)}/></label><label className="text-xs font-medium text-[#62748c]">To<input type="date" className={control+" mt-2"} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
-        <button className={secondary+" mt-3 w-full"} disabled={busy} type="button" onClick={()=>{void download("range");}}>Download range XLSX</button>
+        <button className={secondary+" mt-3 w-full"} disabled={busy||!rangeValid} type="button" onClick={()=>{void download("range");}}>Download range XLSX</button>{!rangeValid&&<p role="alert" className="mt-2 text-xs text-red-700">Choose ordered dates spanning at most 366 calendar days.</p>}
       </section>
       <section className={shell+" p-6"}><div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-[#e3f9f5] p-2 text-[#21b29d]"><FileSpreadsheet size={19}/></span><div><h3 className="font-semibold text-[#2a3d5b]">Directory exports</h3><p className="text-xs text-slate-600">Download students or faculty records</p></div></div>
         <div className="space-y-3">{(["students","faculty"] as const).map(kind=><button type="button" key={kind} disabled={busy} onClick={()=>{void download(kind);}} className="flex w-full items-center justify-between rounded-lg border border-[#dfe7f5] px-4 py-3 text-left text-sm font-semibold text-[#405a7f] transition hover:border-[#8dbaf8] disabled:opacity-40"><span className="flex items-center gap-3"><Users size={17} className="text-[#5893ef]"/>Export {kind}</span><ArrowDownToLine size={16}/></button>)}</div>

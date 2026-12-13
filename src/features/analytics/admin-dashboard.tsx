@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ClipboardList,
   Database,
-  Download,
   Home,
   LogOut,
   Menu,
@@ -22,7 +21,8 @@ import {
 import type { DashboardAnalytics, RangeKey } from "./dashboard-model";
 import { AnalyticsMetrics, AnalyticsPanels } from "./admin-analytics-panels";
 import { AdminRecordsTools, type RecordsTab } from "./admin-records-tools";
-import { panel, primary, secondary } from "./admin-ui";
+import { AnalyticsExportControl } from "./reports/analytics-export-control";
+import { panel, secondary } from "./admin-ui";
 
 type Section = "overview" | "analytics" | RecordsTab;
 const menus: Array<{
@@ -79,109 +79,6 @@ async function getReport(
   }
   return response.json() as Promise<DashboardAnalytics>;
 }
-const formatNumber = (n: number) => new Intl.NumberFormat("en-IN").format(n);
-async function downloadAnalyticsPDF(report: DashboardAnalytics) {
-  const { jsPDF } = await import("jspdf");
-  const pdf = new jsPDF("p", "mm", "a4");
-  pdf.setTextColor(35, 54, 86);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(18);
-  pdf.text("Library Management - Attendance Analytics", 14, 20);
-  pdf.setFontSize(10);
-  pdf.setFont("helvetica", "normal");
-  pdf.text(
-    "Range: " +
-      report.period.start +
-      " to " +
-      report.period.end +
-      " (Asia/Kolkata)",
-    14,
-    29,
-  );
-  pdf.text("Exported: " + new Date(report.updatedAt).toISOString(), 14, 35);
-  pdf.setDrawColor(223, 232, 245);
-  pdf.line(14, 40, 196, 40);
-  const metrics = [
-    ["Current open sessions", report.metrics.inside],
-    ["Check-ins in range", report.metrics.entries],
-    ["Distinct visitors", report.metrics.visitors],
-    ["Recorded complete exits", report.metrics.completed],
-    ["Open sessions from range", report.metrics.open],
-    [
-      "Average recorded stay (minutes)",
-      report.metrics.avgStayMinutes ?? "Not available",
-    ],
-  ];
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(13);
-  pdf.text("Attendance summary", 14, 51);
-  pdf.setFontSize(10);
-  metrics.forEach(([key, value], i) => {
-    const y = 61 + i * 9;
-    pdf.setFont("helvetica", "normal");
-    pdf.text(String(key), 16, y);
-    pdf.setFont("helvetica", "bold");
-    pdf.text(
-      typeof value === "number" ? formatNumber(value) : String(value),
-      182,
-      y,
-      { align: "right" },
-    );
-  });
-  pdf.setFontSize(12);
-  pdf.text("Daily check-ins (sampled for long ranges)", 14, 129);
-  const data = report.daily;
-  const limit = Math.min(35, data.length);
-  const step = Math.max(1, Math.ceil(data.length / limit));
-  const sampled = data.filter((_, i) => i % step === 0).slice(0, limit);
-  const peak = Math.max(1, ...sampled.map((v) => v.entries));
-  const cellWidth = 164 / Math.max(1, sampled.length);
-  sampled.forEach((v, i) => {
-    const height = (v.entries / peak) * 51;
-    pdf.setFillColor(60, 129, 245);
-    pdf.rect(
-      20 + i * cellWidth,
-      189 - height,
-      Math.max(1, cellWidth * 0.72),
-      height,
-      "F",
-    );
-  });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
-  pdf.text(sampled[0]?.day || report.period.start, 20, 195);
-  pdf.text(sampled[sampled.length - 1]?.day || report.period.end, 183, 195, {
-    align: "right",
-  });
-  pdf.setFontSize(12);
-  pdf.setFont("helvetica", "bold");
-  pdf.text("Busiest dates", 14, 213);
-  pdf.setFontSize(9);
-  report.topDays.forEach((day, i) => {
-    const y = 223 + i * 10;
-    pdf.setFont("helvetica", "normal");
-    pdf.text(day.day, 16, y);
-    pdf.setFont("helvetica", "bold");
-    pdf.text(formatNumber(day.entries) + " check-ins", 182, y, {
-      align: "right",
-    });
-  });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(109, 124, 151);
-  pdf.text(
-    "Note: The existing schema does not identify automatic exits or physical library capacity.",
-    14,
-    284,
-  );
-  pdf.save(
-    "library-attendance-" +
-      report.period.start +
-      "-" +
-      report.period.end +
-      ".pdf",
-  );
-}
 export function AdminDashboard() {
   const router = useRouter();
   const [section, setSection] = useState<Section>("overview");
@@ -197,7 +94,6 @@ export function AdminDashboard() {
   const [search, setSearch] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historySearchKey, setHistorySearchKey] = useState(0);
-  const [exporting, setExporting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -266,21 +162,6 @@ export function AdminDashboard() {
     } finally {
       router.push("/admin/login");
       router.refresh();
-    }
-  }
-  async function exportPDF() {
-    if (!report || report.range !== range || exporting || fetching || error)
-      return;
-    setExportError("");
-    setNotice("");
-    setExporting(true);
-    try {
-      await downloadAnalyticsPDF(report);
-      setNotice("Analytics PDF exported using the selected date range.");
-    } catch {
-      setExportError("Unable to generate the PDF report.");
-    } finally {
-      setExporting(false);
     }
   }
   const isAnalytics = section === "overview" || section === "analytics";
@@ -433,6 +314,7 @@ export function AdminDashboard() {
                         setRange(e.target.value as RangeKey);
                         setError("");
                         setNotice("");
+                        setExportError("");
                         setFetching(true);
                       }}
                       aria-label="Analytics date range"
@@ -460,19 +342,15 @@ export function AdminDashboard() {
                       className={fetching ? "animate-spin" : ""}
                     />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void exportPDF();
-                    }}
-                    disabled={
-                      !currentReport || exporting || fetching || !!error
-                    }
-                    className={primary}
-                  >
-                    <Download size={16} />
-                    {exporting ? "Exporting…" : "Export PDF"}
-                  </button>
+                  <AnalyticsExportControl
+                    report={currentReport}
+                    range={range}
+                    calendarDate={section === "analytics" ? calendarDate : null}
+                    disabled={fetching || !!error}
+                    onExpired={() => router.push("/admin/login")}
+                    onError={setExportError}
+                    onNotice={setNotice}
+                  />
                 </div>
               )}
             </div>
