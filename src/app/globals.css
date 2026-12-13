@@ -34,3 +34,16 @@ body {
   background-size: 36px 36px;
   mask-image: linear-gradient(to bottom, #000, transparent 85%);
 }
+
+/* Admin-only baseline: the legacy kiosk deliberately does not use Preflight. */
+@layer theme {
+  .admin-console :where(h1, h2, h3, p) { margin: 0; }
+  .admin-console :where(button, input, select) { font-family: inherit; }
+  .admin-console :where(button) { cursor: pointer; }
+  .admin-console :where(button:disabled) { cursor: not-allowed; }
+  .admin-console :where(button, a, input, select):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .admin-console :where(table) { border-collapse: collapse; }
+}
