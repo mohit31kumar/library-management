@@ -84,7 +84,10 @@ test("React kiosk preserves visible structure and selector contracts without leg
   assert.ok(html.includes('class="summary-panel"'));
   assert.ok(html.includes('class="live-status-panel"'));
   assert.ok(html.includes('class="developer-credits"'));
-  assert.ok(html.includes('id="enrollment" class="hidden"'));
+  assert.ok(html.includes('class="logo" id="logo" aria-hidden="true"'));
+  assert.ok(html.includes('class="login-panel visible" id="loginPanel"><div id="roleSelection">'));
+  assert.ok(html.includes('id="enrollment" class="hidden"><input'));
+  assert.ok(html.includes('id="enrollment-shortcut">Press <kbd>Esc</kbd> to go back to role selection.'));
   assert.ok(html.includes('data-role="Student"'));
   assert.ok(html.includes('data-role="Faculty"'));
   assert.ok(!html.includes('id="enrollForm"'));

@@ -28,7 +28,7 @@ export function useStudentKiosk() {
     setLoggedIn(active);
     if (!active) {
       liveRequest.current?.abort();
-      dispatch({ type: "close" });
+      dispatch({ type: "reset" });
     }
   }, []);
 
@@ -67,12 +67,8 @@ export function useStudentKiosk() {
   }, [refreshData, setSession]);
 
   useEffect(() => {
-    const phase = flow.phase;
-    const transition = phase === "opening" ? { type: "show-roles" as const, delay: kioskTimings.open }
-      : phase === "choosing" ? { type: "show-enrollment" as const, delay: kioskTimings.choose }
-      : phase === "closing" ? { type: "reset" as const, delay: kioskTimings.close } : null;
-    if (!transition) return;
-    const timer = setTimeout(() => dispatch({ type: transition.type }), transition.delay);
+    if (flow.phase !== "choosing") return;
+    const timer = setTimeout(() => dispatch({ type: "show-enrollment", from: "choosing" }), kioskTimings.choose);
     return () => clearTimeout(timer);
   }, [flow.phase]);
 
@@ -125,7 +121,7 @@ export function useStudentKiosk() {
       if (!isCurrent()) return;
       if (result.status === 401) { setSession(false); return; }
       if (!result.ok || !result.data.success) { dispatch({ type: "error", message: result.data.error || "System error. Please try again." }); return; }
-      dispatch({ type: "close" });
+      dispatch({ type: "reset" });
       showToast(result.data.message || "Attendance recorded.");
       void refreshData();
     } catch {
@@ -135,10 +131,6 @@ export function useStudentKiosk() {
       if (!signal.aborted) setBusy(null);
     }
   }, [flow.phase, flow.role, flow.code, refreshData, setSession, showToast]);
-
-  const openPanel = useCallback(() => {
-    if (authenticated.current && !pending.current) dispatch({ type: "open" });
-  }, []);
 
   const chooseRole = (role: VisitorRole) => {
     if (authenticated.current && !pending.current) dispatch({ type: "choose-role", role });
@@ -156,26 +148,29 @@ export function useStudentKiosk() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!loggedIn || !authenticated.current) return;
-      if (event.key === "Escape") { dispatch({ type: "close" }); return; }
+      if (event.key === "Escape") { dispatch({ type: "reset" }); return; }
       if (pending.current) return;
-      if (flow.phase === "idle" && event.key === "Enter") { openPanel(); return; }
       if (flow.phase === "roles") {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault(); dispatch({ type: "switch-role" });
         } else if (event.key === "Enter") {
-          event.preventDefault(); dispatch({ type: "show-enrollment" });
+          event.preventDefault(); dispatch({ type: "show-enrollment", from: "roles" });
         }
-      } else if (flow.phase === "enrollment" && event.key === "Enter") {
+      } else if (
+        flow.phase === "enrollment" &&
+        event.key === "Enter" &&
+        !(event.target instanceof HTMLButtonElement)
+      ) {
         event.preventDefault(); void submitEntry();
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [loggedIn, flow.phase, openPanel, submitEntry]);
+  }, [loggedIn, flow.phase, submitEntry]);
 
   return {
     flow, loggedIn, loginId, password, loginError, busy, stats, visitors, toast,
-    setLoginId, setPassword, login, logout, openPanel, chooseRole, submitEntry,
+    setLoginId, setPassword, login, logout, chooseRole, submitEntry,
     setCode: (code: string) => dispatch({ type: "input", code }),
   };
 }

@@ -13,7 +13,7 @@ export function indiaClock(now: Date = new Date()): LocalClock {
   return { date, time, hour: Number(get("hour")), isoDay: date };
 }
 export function isEntryAllowed(hour: number): boolean {
-  return hour >= 7 && hour < 20;
+  return hour >= 7 && hour < 23;
 }
 /** 23:59:59.999 IST as UTC epoch milliseconds for this India calendar day. */
 export function endOfIndiaDay(now: Date = new Date()): number {

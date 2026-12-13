@@ -3,38 +3,32 @@ import test from "node:test";
 import { initialFlow, kioskFlowReducer as reduce, kioskTimings, formatKioskClock } from "../src/features/attendance/kiosk-model";
 import { kioskApi } from "../src/features/attendance/services/kiosk-api";
 
-test("kiosk flow preserves original animation timings and keyboard transitions", () => {
-  assert.deepEqual(kioskTimings, { open: 400, choose: 200, close: 500, toast: 4000, refresh: 15000 });
-  let state = reduce(initialFlow, { type: "open" });
-  assert.equal(state.phase, "opening");
-  assert.equal(reduce(state, { type: "open" }), state);
-  state = reduce(state, { type: "show-roles" });
-  state = reduce(state, { type: "switch-role" });
+test("kiosk starts at role selection and returns there after a visit", () => {
+  assert.deepEqual(kioskTimings, { choose: 200, toast: 4000, refresh: 15000 });
+  assert.equal(initialFlow.phase, "roles");
+  let state = reduce(initialFlow, { type: "switch-role" });
   assert.equal(state.role, "Faculty");
-  state = reduce(state, { type: "show-enrollment" });
-  assert.equal(state.content, "enrollment");
+  state = reduce(state, { type: "show-enrollment", from: "roles" });
+  assert.equal(state.phase, "enrollment");
   state = reduce(state, { type: "input", code: "01234" });
   assert.equal(state.code, "01234"); // preserve raw input so validation can reject it by role.
   state = reduce(state, { type: "error", message: "Invalid" });
   state = reduce(state, { type: "input", code: "1234" });
   assert.equal(state.error, "");
-  state = reduce(state, { type: "close" });
-  assert.equal(state.content, "enrollment"); // keep the existing fade-out content during animation.
   state = reduce(state, { type: "reset" });
-  assert.deepEqual(state, { ...initialFlow, content: null });
+  assert.deepEqual(state, initialFlow);
 });
 
-test("role click and Escape cancel pending opening/role animation without reopening", () => {
-  const opening = reduce(initialFlow, {type:"open"});
-  const closing = reduce(opening, {type:"close"});
-  assert.equal(reduce(closing,{type:"show-roles"}), closing);
-  const roles = reduce(opening,{type:"show-roles"});
-  const choosing = reduce(roles,{type:"choose-role",role:"Faculty"});
-  assert.equal(choosing.phase,"choosing");
-  assert.equal(reduce(choosing,{type:"choose-role",role:"Student"}),choosing);
-  const canceled = reduce(choosing,{type:"close"});
-  assert.equal(reduce(canceled,{type:"show-enrollment"}),canceled);
-  assert.equal(reduce(choosing,{type:"show-enrollment"}).role,"Faculty");
+test("resetting during role selection cancels the pending enrollment transition", () => {
+  const choosing = reduce(initialFlow, { type: "choose-role", role: "Faculty" });
+  assert.equal(choosing.phase, "choosing");
+  assert.equal(reduce(choosing, { type: "choose-role", role: "Student" }), choosing);
+  const canceled = reduce(choosing, { type: "reset" });
+  assert.deepEqual(canceled, initialFlow);
+  assert.equal(reduce(canceled, { type: "show-enrollment", from: "choosing" }), canceled);
+  const enrollment = reduce(choosing, { type: "show-enrollment", from: "choosing" });
+  assert.equal(enrollment.phase, "enrollment");
+  assert.equal(enrollment.role, "Faculty");
 });
 
 test("the kiosk clock retains local 24-hour formatting", () => {
