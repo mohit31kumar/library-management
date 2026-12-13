@@ -1,5 +1,6 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import { styleSheet, workbookDate, workbookTime, workbookText } from "./workbook-style";
 import { importHeaders, spreadsheetSafe, validateImportRecords, type ImportKind } from "./validation";
 
 export async function parseImportWorkbook(kind: ImportKind, file: File) {
@@ -56,10 +57,20 @@ export async function makeExportWorkbook(
   book.creator = "Library Management";
   const sheet = book.addWorksheet(title.slice(0, 31));
   sheet.addRow([...columns]);
-  sheet.getRow(1).font = { bold: true };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  for (const item of rows) sheet.addRow(columns.map((name) => spreadsheetSafe(item[name])));
-  for (let i = 1; i <= columns.length; i++) sheet.getColumn(i).width = Math.min(32, Math.max(16, columns[i - 1].length + 4));
+  const dateColumns = new Set(["entry_date","exit_date"]);
+  const timeColumns = new Set(["entry_time","exit_time"]);
+  for (const item of rows) sheet.addRow(columns.map(name => {
+    if (dateColumns.has(name)) return workbookDate(item[name]);
+    if (timeColumns.has(name)) return workbookTime(item[name]);
+    if (name === "full_reg_no") return item[name] == null ? null : workbookText(item[name]);
+    return spreadsheetSafe(item[name]);
+  }));
+  styleSheet(sheet);
+  columns.forEach((name,index)=>{
+    if(dateColumns.has(name)){sheet.getColumn(index+1).numFmt="yyyy-mm-dd";sheet.getColumn(index+1).width=16;}
+    if(timeColumns.has(name)){sheet.getColumn(index+1).numFmt="hh:mm:ss";sheet.getColumn(index+1).width=16;}
+    if(name==="full_reg_no")sheet.getColumn(index+1).numFmt="@";
+  });
   const bytes = await book.xlsx.writeBuffer();
   return new Uint8Array(bytes);
 }

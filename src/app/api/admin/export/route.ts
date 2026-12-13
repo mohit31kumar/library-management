@@ -14,14 +14,13 @@ export async function GET(request: NextRequest) {
   const candidate = params.get("kind");
   if (!exportKinds.some((kind) => kind === candidate)) return NextResponse.json({ error: "Invalid export type." }, { status: 400 });
   const kind = candidate as ExportKind;
-  const date = params.get("date") || indiaClock().date;
+  const date = params.get("date") ?? indiaClock().date;
   const start = params.get("start") || "";
   const end = params.get("end") || "";
   if (kind === "daily" && !dateSchema.safeParse(date).success) return NextResponse.json({ error: "Invalid date." }, { status: 400 });
   if (kind === "range" && !rangeIsSafe(start, end)) return NextResponse.json({ error: "Choose a valid range of at most 366 days." }, { status: 400 });
   try {
     const data = await getExportRows(kind, kind === "daily" ? date : start, end);
-    if (!data.rows.length) return NextResponse.json({ error: "No matching records found." }, { status: 404 });
     const title = kind === "faculty" ? "Faculties" : kind === "students" ? "Students" : kind === "daily" ? "Daily Logs" : "Logs";
     const bytes = await makeExportWorkbook(title, data.columns, data.rows);
     const filename = kind === "daily" ? "daily_logs_" + date + ".xlsx" :
