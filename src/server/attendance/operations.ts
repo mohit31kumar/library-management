@@ -91,7 +91,7 @@ export async function checkVisitor(visitor: VisitorIdentity, getClock = indiaClo
     }
     if (!isEntryAllowed(clock.hour)) {
       await connection.rollback();
-      return { success: false, error: "Library closed. Hours: 7 AM - 8 PM" };
+      return { success: false, error: "Library closed. Hours: 7 PM - 8 AM" };
     }
     await connection.execute<ResultSetHeader>(
       "INSERT INTO logs (full_reg_no, name, branch, year, email, entry_date, entry_time, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
