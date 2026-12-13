@@ -1,7 +1,7 @@
-import { indiaClock } from "@/features/attendance/time";
+import { indiaClock, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
 
 /** Phase 06 is intentionally opt-in; the legacy 16:30 / 22:54 schedules conflict. */
-export const DEFAULT_AUTO_EXIT_CUTOFF = "20:00";
+export const DEFAULT_AUTO_EXIT_CUTOFF = LIBRARY_CLOSE_TIME;
 export const AUTO_EXIT_TIMEZONE = "Asia/Kolkata";
 export const CLEANUP_BATCH_SIZE = 250;
 export const CLEANUP_MAX_BATCHES = 20;

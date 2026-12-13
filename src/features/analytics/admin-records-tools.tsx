@@ -127,7 +127,7 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
       <Pager page={historyPage} setPage={v=>{setHistoryLoading(true);setHistoryPage(v);}} total={history.total}/>
     </section>}
     {view==="data"&&<div className="grid gap-5 xl:grid-cols-2">
-      <section className={shell+" p-6"}><div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-[#e9f3ff] p-2 text-[#3d86f7]"><ArrowDownToLine size={19}/></span><div><h3 className="font-semibold text-[#2a3d5b]">Attendance exports</h3><p className="text-xs text-slate-600">Download logged check-ins and check-outs</p></div></div>
+      <section className={shell+" p-6"}><div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-[#e9f3ff] p-2 text-[#3d86f7]"><ArrowDownToLine size={19}/></span><div><h3 className="font-semibold text-[#2a3d5b]">Attendance exports</h3><p className="text-xs text-slate-600">Visits with an entry or recorded exit in the selected dates (IST)</p></div></div>
         <label className="text-xs font-medium text-[#62748c]">Daily report<input type="date" className={control+" mt-2"} value={date} onChange={e=>setDate(e.target.value)}/></label>
         <button className={button+" mt-3 w-full"} type="button" disabled={busy} onClick={()=>{void download("daily");}}>Download daily XLSX</button>
         <div className="mt-6 grid gap-3 min-[480px]:grid-cols-2"><label className="text-xs font-medium text-[#62748c]">From<input type="date" className={control+" mt-2"} value={start} onChange={e=>setStart(e.target.value)}/></label><label className="text-xs font-medium text-[#62748c]">To<input type="date" className={control+" mt-2"} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>

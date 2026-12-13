@@ -56,8 +56,8 @@ export async function getExportRows(kind: ExportKind, start?: string, end?: stri
   let query: string;
   if (kind === "students") query = "SELECT full_reg_no, name, branch, year FROM students ORDER BY full_reg_no";
   else if (kind === "faculty") query = "SELECT full_reg_no, name, email FROM faculty ORDER BY full_reg_no";
-  else if (kind === "daily") { query = sqlLogs + "WHERE entry_date = ? ORDER BY entry_time DESC"; args.push(start!); }
-  else { query = sqlLogs + "WHERE entry_date BETWEEN ? AND ? ORDER BY entry_date DESC, entry_time DESC"; args.push(start!, end!); }
+  else if (kind === "daily") { query = sqlLogs + "WHERE (entry_date = ? OR (exit_date = ? AND exit_time IS NOT NULL)) ORDER BY entry_date DESC, entry_time DESC, id DESC"; args.push(start!, start!); }
+  else { query = sqlLogs + "WHERE (entry_date BETWEEN ? AND ? OR (exit_date BETWEEN ? AND ? AND exit_time IS NOT NULL)) ORDER BY entry_date DESC, entry_time DESC, id DESC"; args.push(start!, end!, start!, end!); }
   const [rows] = await pool().query<DataRow[]>(query + " LIMIT ?", [...args, LIMIT_EXPORT + 1]);
   if (rows.length > LIMIT_EXPORT) throw new Error("Export exceeds 20,000 rows. Choose a smaller date range.");
   const columns = kind === "students" ? ["full_reg_no", "name", "branch", "year"] :

@@ -6,7 +6,7 @@ because a Next.js web process is not a reliable always-on cron worker.
 
 ## Approval gates
 1. Verify the actual library closing policy and approve the candidate cutoff
-   (20:00 Asia/Kolkata by default; legacy code disagreed).
+   (23:00 Asia/Kolkata by default; legacy code disagreed).
 2. Verify sanitized MySQL dry-run and apply behavior and database backup.
 3. Use a dedicated low-privilege OS account and least-privilege DB user.
 4. Verify actual npm path, installation directory, environment access

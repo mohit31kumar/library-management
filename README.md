@@ -53,7 +53,7 @@ flowchart TD
     F -->|No| E[Show error]
     F -->|Yes| C{Open attendance session?}
     C -->|Yes| X[Record exit]
-    C -->|No| H{Entry hours 07:00 to 20:00 IST?}
+    C -->|No| H{Entry hours 07:00 to 23:00 IST?}
     H -->|Yes| I[Record entry]
     H -->|No| E
     X --> U[Refresh live statistics]
@@ -176,7 +176,7 @@ Follow [Developer workspace configuration](docs/PHASE_05_DEVELOPER.md) for a ded
 
 ### Optional automatic checkout
 
-Automatic cleanup is disabled by default. The proposed cutoff is 20:00 IST, subject to library approval. Review a dry run using `npm run attendance:cleanup` before enabling an external scheduler. See [cleanup configuration](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
+Automatic cleanup is disabled by default. The default cutoff is 23:00 IST, subject to library approval; explicitly configured cutoffs are retained. Review a dry run using `npm run attendance:cleanup` before enabling an external scheduler. See [cleanup configuration](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
 
 ## Project structure
 

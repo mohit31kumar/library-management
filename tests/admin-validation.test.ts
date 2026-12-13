@@ -11,6 +11,8 @@ test("date, date range and pagination validation", () => {
   assert.equal(rangeIsSafe("2026-01-01", "2026-12-31"), true);
   assert.equal(rangeIsSafe("2027-01-01", "2026-01-01"), false);
   assert.equal(rangeIsSafe("2024-01-01", "2026-01-01"), false);
+  assert.equal(rangeIsSafe("2024-01-01", "2024-12-31"), true);
+  assert.equal(rangeIsSafe("2024-01-01", "2025-01-01"), false);
   assert.equal(pageSchema.parse("-9"), 1);
   assert.equal(sizeSchema.parse("1000"), 10);
 });

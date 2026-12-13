@@ -12,8 +12,12 @@ export function indiaClock(now: Date = new Date()): LocalClock {
   const time = get("hour") + ":" + get("minute") + ":" + get("second");
   return { date, time, hour: Number(get("hour")), isoDay: date };
 }
+export const LIBRARY_OPEN_HOUR = 7;
+export const LIBRARY_CLOSE_HOUR = 23;
+export const LIBRARY_OPEN_TIME = "07:00";
+export const LIBRARY_CLOSE_TIME = "23:00";
 export function isEntryAllowed(hour: number): boolean {
-  return hour >= 7 && hour < 23;
+  return hour >= LIBRARY_OPEN_HOUR && hour < LIBRARY_CLOSE_HOUR;
 }
 /** 23:59:59.999 IST as UTC epoch milliseconds for this India calendar day. */
 export function endOfIndiaDay(now: Date = new Date()): number {

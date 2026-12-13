@@ -17,8 +17,8 @@ are unreliable across multiple app workers or sleeping/free-tier instances.
 
 ## Policy, scheduling and approval
 
-**Candidate policy:** 20:00 IST attendance cutoff. Suggested invocation
-**20:05 IST daily** by a dedicated scheduler external to Next.js.
+**Historical candidate policy:** 20:00 IST attendance cutoff. The current default is 23:00 IST to match the updated entry hours; explicitly configured cutoffs must be reviewed before enabling cleanup. Suggested invocation
+**23:05 IST daily** by a dedicated scheduler external to Next.js.
 The candidate is derived from the Student portal's 7 AM–8 PM entry hours.
 The two legacy cutoffs are ambiguous. Confirm this cutoff with the library
 operator before setting ATTENDANCE_CLEANUP_ENABLED=true.
@@ -66,7 +66,7 @@ configured per database and environment.
    npm run attendance:cleanup
 5. Review counts and reconcile inconsistent attendance records.
 6. Once the actual cutoff is confirmed, set
-   ATTENDANCE_AUTO_EXIT_CUTOFF=20:00 (or the approved HH:mm),
+   ATTENDANCE_AUTO_EXIT_CUTOFF=23:00 (or the approved HH:mm),
    ATTENDANCE_CLEANUP_ENABLED=true.
 7. Run one controlled test on a SANITIZED database:
    npm run attendance:cleanup:apply
@@ -112,7 +112,7 @@ admin tests, lint, TypeScript and production build.
 Not done in CI:
 - real database transactions or GET_LOCK on MySQL/MariaDB;
 - proof of actual scheduler delivery, missed-run retry or monitoring;
-- field policy approval of 20:00 cutoff;
+- field policy approval of 23:00 cutoff;
 - production DB updates or migration;
 - live portal/cron concurrency and browser checks.
 

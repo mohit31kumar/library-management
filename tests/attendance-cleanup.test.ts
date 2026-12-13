@@ -10,22 +10,22 @@ import {
 } from "../src/server/attendance/cleanup-policy";
 import { runAttendanceCleanup } from "../src/server/attendance/cleanup-engine";
 
-test("cutoff defaults to 20:00 IST and uses Indian local date, not server UTC", () => {
-  assert.equal(DEFAULT_AUTO_EXIT_CUTOFF, "20:00");
+test("cutoff defaults to 23:00 IST and uses Indian local date, not server UTC", () => {
+  assert.equal(DEFAULT_AUTO_EXIT_CUTOFF, "23:00");
   assert.equal(parseCleanupCutoff("16:30"), "16:30:00");
   assert.throws(() => parseCleanupCutoff("24:00"));
   assert.throws(() => parseCleanupCutoff("20:60"));
   assert.throws(() => parseCleanupCutoff("8:00"));
-  assert.deepEqual(makeCleanupClock(new Date("2026-12-11T14:29:59Z")), {
-    today: "2026-12-11", nowTime: "19:59:59", cutoffTime: "20:00:00", dueToday: false,
+  assert.deepEqual(makeCleanupClock(new Date("2026-12-11T17:29:59Z")), {
+    today: "2026-12-11", nowTime: "22:59:59", cutoffTime: "23:00:00", dueToday: false,
   });
-  assert.equal(makeCleanupClock(new Date("2026-12-11T14:30:00Z")).dueToday, true);
+  assert.equal(makeCleanupClock(new Date("2026-12-11T17:30:00Z")).dueToday, true);
   assert.equal(makeCleanupClock(new Date("2026-12-11T18:30:00Z")).today, "2026-12-12");
 });
 
-test("today's open log is not auto-exited before 20:00 IST", () => {
-  const before = makeCleanupClock(new Date("2026-12-11T14:25:00Z"));
-  const after = makeCleanupClock(new Date("2026-12-11T14:35:00Z"));
+test("today's open log is not auto-exited before 23:00 IST", () => {
+  const before = makeCleanupClock(new Date("2026-12-11T17:25:00Z"));
+  const after = makeCleanupClock(new Date("2026-12-11T17:35:00Z"));
   const item = { entryDate: "2026-12-11", entryTime: "09:12:00", exitDate: null, exitTime: null };
   assert.equal(eligibleForAutomaticExit(item, before), false);
   assert.equal(eligibleForAutomaticExit(item, after), true);
@@ -36,11 +36,11 @@ test("past-day open logs are recoverable without closing invalid or already-exit
   const valid = { entryDate: "2026-12-09", entryTime: "12:01:00", exitDate: null, exitTime: null };
   assert.equal(eligibleForAutomaticExit(valid, now), true);
   assert.equal(eligibleForAutomaticExit({ ...valid, exitDate: "2026-12-09" }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, exitTime: "20:00:00" }, now), false);
+  assert.equal(eligibleForAutomaticExit({ ...valid, exitTime: "23:00:00" }, now), false);
   assert.equal(eligibleForAutomaticExit({ ...valid, entryDate: null }, now), false);
   assert.equal(eligibleForAutomaticExit({ ...valid, entryTime: null }, now), false);
   assert.equal(eligibleForAutomaticExit({ ...valid, entryDate: "2026-12-12" }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, entryTime: "22:01:00" }, now), false);
+  assert.equal(eligibleForAutomaticExit({ ...valid, entryTime: "23:01:00" }, now), false);
 });
 
 type FakeOptions = { initial: number; review?: number; locked?: boolean; updates?: number[]; failUpdate?: boolean };
@@ -75,7 +75,7 @@ function makeFakePool(config: FakeOptions) {
   const pool = { async getConnection() { return connection; } } as unknown as Pick<Pool, "getConnection">;
   return { pool, queries, state: () => ({ transactionsStarted, commits, rollbacks, releases, currentEligible }) };
 }
-const now = new Date("2026-12-11T14:35:00Z");
+const now = new Date("2026-12-11T17:35:00Z");
 
 test("dry-run reads counts but never obtains a lock or updates attendance", async () => {
   const fake = makeFakePool({ initial: 4, review: 2 });
@@ -105,7 +105,7 @@ test("apply acquires a MySQL advisory lock and closes bounded rows atomically", 
   assert.match(update.sql, /SET exit_date = entry_date, exit_time = \?/);
   assert.match(update.sql, /exit_date IS NULL AND exit_time IS NULL/);
   assert.match(update.sql, new RegExp("LIMIT " + CLEANUP_BATCH_SIZE));
-  assert.deepEqual(update.params, ["20:00:00", "20:00:00", "2026-12-11", "2026-12-11", "20:05:00", "20:00:00"]);
+  assert.deepEqual(update.params, ["23:00:00", "23:00:00", "2026-12-11", "2026-12-11", "23:05:00", "23:00:00"]);
   assert.deepEqual(fake.state(), {
     transactionsStarted: 1, commits: 1, rollbacks: 0, releases: 1, currentEligible: 0,
   });

@@ -23,9 +23,9 @@ test("date range is limited to approved presets, with full IST calendar boundari
 test("missing attendance dates remain zero and distinct visitors never become entry totals", () => {
   const filled = fillDailySeries("2026-12-10", 3, [{ day: "2026-12-11", entries: 5, uniques: 3 }]);
   assert.deepEqual(filled, [
-    { day: "2026-12-10", entries: 0, uniques: 0 },
-    { day: "2026-12-11", entries: 5, uniques: 3 },
-    { day: "2026-12-12", entries: 0, uniques: 0 },
+    { day: "2026-12-10", entries: 0, uniques: 0, exits: 0 },
+    { day: "2026-12-11", entries: 5, uniques: 3, exits: 0 },
+    { day: "2026-12-12", entries: 0, uniques: 0, exits: 0 },
   ]);
   const roles = fillRoleSeries(filled, [
     { day: "2026-12-11", role: "Student", entries: 3 },
@@ -50,7 +50,9 @@ test("visitor role distribution retains records with absent roles", () => {
 
 test("hourly inflow/outflow aligns using actual clock hour rather than array index", () => {
   const hours = mergeHours([{ hour: 9, entries: 15 }], [{ hour: 9, entries: 11 }, { hour: 13, entries: 4 }]);
-  assert.equal(hours.length, 14);
+  assert.equal(hours.length, 24);
+  assert.equal(mergeHours([{hour:22,entries:4}], [{hour:6,entries:2}])[22].entries, 4);
+  assert.equal(mergeHours([], [{hour:6,entries:2}])[6].exits, 2);
   assert.deepEqual(hours.find((v) => v.hour === 9), { hour: 9, label: "9 AM", entries: 15, exits: 11 });
   assert.equal(hours.find((v) => v.hour === 13)?.exits, 4);
 });
@@ -61,4 +63,13 @@ test("growth only shows a percentage when previous period has a real baseline", 
   assert.equal(calculateGrowth(0, 0), null);
   assert.equal(calculateGrowth(30, 0), null);
   assert.equal(maskedRegistration("202600123"), "•••123");
+});
+
+test("daily event totals retain exit-only days and exclude exits outside the period", () => {
+  assert.deepEqual(fillDailySeries("2026-12-10", 2, [], [
+    {day:"2026-12-09",exits:7}, {day:"2026-12-11",exits:3}, {day:"2026-12-12",exits:6},
+  ]), [
+    {day:"2026-12-10",entries:0,uniques:0,exits:0},
+    {day:"2026-12-11",entries:0,uniques:0,exits:3},
+  ]);
 });
