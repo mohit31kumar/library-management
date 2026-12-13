@@ -86,6 +86,7 @@ export function AdminDashboard() {
   const router=useRouter();
   const [section,setSection]=useState<Section>("overview");
   const [range,setRange]=useState<RangeKey>("30d");
+  const [calendarDate,setCalendarDate]=useState<string|null>(null);
   const [report,setReport]=useState<DashboardAnalytics|null>(null);
   const [loading,setLoading]=useState(true);
   const [fetching,setFetching]=useState(true);
@@ -205,7 +206,7 @@ export function AdminDashboard() {
               <span className="flex items-center gap-2"><span className={"size-2 rounded-full "+(error?"bg-amber-500":fetching?"bg-slate-400":"bg-emerald-600")}/>{fetching?"Refreshing…":"Updated "+new Date(currentReport.updatedAt).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST"} · 30s refresh</span>
             </div>
             <AnalyticsMetrics report={currentReport} mode={section==="overview"?"overview":"analytics"} onVisitors={()=>navigate("visitors")}/>
-            <AnalyticsPanels report={currentReport} mode={section==="overview"?"overview":"analytics"}/>
+            <AnalyticsPanels report={currentReport} mode={section==="overview"?"overview":"analytics"} calendarDate={calendarDate} onCalendarSelect={setCalendarDate}/>
             {section==="overview"&&<div className="flex justify-end"><button type="button" className={secondary} onClick={()=>navigate("analytics")}>View detailed analytics <ArrowRight size={16}/></button></div>}
           </>}
           {isAnalytics&&!currentReport&&!error&&(fetching||loading)&&<div role="status" className={panel+" flex h-60 items-center justify-center gap-2 text-sm text-slate-600"}><RefreshCw size={17} className="animate-spin"/>Loading attendance analytics…</div>}

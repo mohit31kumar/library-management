@@ -1,9 +1,10 @@
 "use client";
 
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, CheckCircle2, Clock3, DoorOpen, ShieldAlert, TrendingUp, Users, Workflow } from "lucide-react";
+import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, Clock3, DoorOpen, ShieldAlert, TrendingUp, Users, Workflow } from "lucide-react";
 import type { DashboardAnalytics } from "./dashboard-model";
 import { panel } from "./admin-ui";
+import { AttendanceCalendarPanel } from "./attendance-calendar";
 
 type Props = { report: DashboardAnalytics };
 const palette = ["#2563eb", "#0f766e", "#94a3b8"];
@@ -80,18 +81,6 @@ function Hourly({report}:Props) {
     <div className="h-[250px]">{!report.hourly.some(r=>r.entries+r.exits>0)?<EmptyChart/>:<ResponsiveContainer width="100%" height="100%"><BarChart data={report.hourly} barGap={2} margin={{top:4,right:8,left:-22,bottom:0}}><CartesianGrid stroke="#edf2fb" vertical={false}/><XAxis dataKey="label" tick={axisTick} minTickGap={8} axisLine={false} tickLine={false}/><YAxis tick={axisTick} allowDecimals={false} tickFormatter={compact} axisLine={false} tickLine={false}/><Tooltip content={<ChartTooltip/>}/><Legend wrapperStyle={{fontSize:11}}/><Bar isAnimationActive={false} dataKey="entries" name="Check-ins" fill="#2563eb" radius={[4,4,0,0]}/><Bar isAnimationActive={false} dataKey="exits" name="Exits" fill="#0f766e" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer>}</div>
   </section>;
 }
-const hours=Array.from({length:14},(_,i)=>i+7),days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-function Heatmap({report}:Props) {
-  const entries=new Map(report.heatmap.map(v=>[v.weekday+":"+v.hour,v.entries]));
-  const max=Math.max(0,...report.heatmap.map(v=>v.entries));
-  const color=(v:number)=>!max||!v?"#edf4fb":v/max>.77?"#2776f1":v/max>.53?"#48a3f8":v/max>.28?"#79ceee":"#c8f1ec";
-  return <section className={card+" xl:col-span-8"}><Heading icon={CalendarDays} title="Busiest times" subtitle={"Weekday × hour check-ins · "+report.period.days+" days (IST)"}/>
-    <div className="overflow-x-auto"><div className="min-w-[360px]"><div className="grid items-center gap-1" style={{gridTemplateColumns:"30px repeat(14,minmax(0,1fr))"}}>
-      <span/>{hours.map(hour=><span key={hour} className="text-center text-[9px] text-slate-600">{String(hour).padStart(2,"0")}</span>)}
-      {days.map((day,i)=><div key={day} className="contents"><span className="text-[10px] font-medium text-slate-600">{day}</span>{hours.map(hour=>{const count=entries.get(i+":"+hour)??0;return <div key={hour} role="img" aria-label={day+" "+hour+":00 · "+fmt(count)+" check-ins"} title={day+" "+hour+":00 · "+fmt(count)+" check-ins"} className="h-6 rounded-[5px]" style={{backgroundColor:color(count)}}/>})}</div>)}
-    </div></div></div><div className="mt-5 flex items-center justify-end gap-1.5 text-[10px] text-slate-600"><span>Fewer</span>{["#edf4fb","#c8f1ec","#79ceee","#48a3f8","#2776f1"].map(color=><span key={color} className="size-3 rounded-[3px]" style={{backgroundColor:color}}/>)}<span>More</span></div><p className="mt-2 text-[10px] text-slate-600">Colors relative to the busiest weekday/hour.</p>
-  </section>;
-}
 function Departments({report}:Props) {
   const max=Math.max(0,...report.departments.map(v=>v.visits));
   return <section className={card+" xl:col-span-4"}><Heading icon={BarChart3} title="Most active departments" subtitle="Student branch field · not library locations"/>{!report.departments.length?<div className="h-48"><EmptyChart/></div>:<div className="space-y-5 pt-1">{report.departments.map(v=><div key={v.name}><div className="mb-2 flex justify-between gap-2 text-xs"><span title={v.name} className="max-w-[75%] truncate text-[#53647e]">{v.name}</span><strong className="tabular-nums text-[#324766]">{fmt(v.visits)}</strong></div><div className="h-2.5 overflow-hidden rounded-full bg-[#eef4fd]"><div className="h-full rounded-full bg-blue-600" style={{width:(max?v.visits/max*100:0)+"%"}}/></div></div>)}</div>}</section>;
@@ -111,10 +100,10 @@ function Alerts({report, detailed=false}:Props & {detailed?:boolean}) {
 function Recent({report}:Props) {
   return <section className={card+" xl:col-span-6"}><Heading icon={Activity} title="Recent activity" subtitle="Latest check-ins and exits in this period"/>{!report.recent.length?<div className="h-48"><EmptyChart/></div>:<div className="max-h-[320px] divide-y divide-[#edf1f7] overflow-auto">{report.recent.map(e=><div key={e.kind+e.id} className="flex items-center gap-3 py-2.5"><span className={"rounded-xl p-2 "+(e.kind==="entry"?"bg-[#e3f8f2] text-[#0fae8e]":"bg-[#fcebef] text-[#e17787]")}>{e.kind==="entry"?<ArrowDownRight size={17}/>:<ArrowUpRight size={17}/>}</span><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-[#334665]">{e.role||"Unspecified"} · {e.code}</p><p className="mt-0.5 text-[11px] text-slate-600">{e.kind==="entry"?"Check-in":"Exit"} recorded</p></div><span className="text-right text-[10px] text-slate-600">{e.at}</span></div>)}</div>}</section>;
 }
-export function AnalyticsPanels({report, mode}:Props & {mode:Mode}) {
+export function AnalyticsPanels({report, mode, calendarDate, onCalendarSelect}:Props & {mode:Mode; calendarDate:string|null; onCalendarSelect:(day:string|null)=>void}) {
   return mode==="overview" ? <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
     <DailyTrend report={report}/><RolePie report={report}/><Recent report={report}/><Alerts report={report}/>
   </div> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-    <DailyTrend report={report}/><RolePie report={report}/><Hourly report={report}/><RoleTrend report={report}/><Heatmap report={report}/><Departments report={report}/><Flow report={report}/><TopDays report={report}/><Alerts report={report} detailed/>
+    <DailyTrend report={report}/><RolePie report={report}/><Hourly report={report}/><RoleTrend report={report}/><AttendanceCalendarPanel today={report.period.end} selectedDate={calendarDate} onSelect={onCalendarSelect}/><Departments report={report}/><Flow report={report}/><TopDays report={report}/><Alerts report={report} detailed/>
   </div>;
 }
