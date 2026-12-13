@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { studentMarkup } from "../src/features/attendance/student-markup";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StudentPanel } from "../src/features/attendance/student-panel";
+import { LiveVisitors } from "../src/features/attendance/components/live-visitors";
 import { indiaClock, isEntryAllowed, endOfIndiaDay, formatPeakHour } from "../src/features/attendance/time";
 import { parseVisitorIdentity } from "../src/features/attendance/validation";
 
@@ -22,6 +25,7 @@ test("the original student background and logo are preserved byte-for-byte", () 
 
 test("original student interface markers and literal credits remain unchanged", () => {
   const original = readFileSync("lagacy/Students/index.html", "utf8");
+  const studentMarkup = renderToStaticMarkup(createElement(StudentPanel)).replaceAll("&#x27;", "'");
   for (const marker of [
     'id="digital-clock"',
     'id="login-overlay"',
@@ -70,20 +74,27 @@ test("Indian operating-hours rules match 07:00 through 19:59", () => {
   assert.equal(formatPeakHour(null), "N/A");
 });
 
-test("full student markup preserves the legacy body with a balanced outer container", () => {
-  const source = readFileSync("lagacy/Students/index.html", "utf8");
-  let body = source.slice(source.indexOf("<body>") + 6, source.lastIndexOf("</body>"));
-  const jinjaStart = body.indexOf("{% if users_inside %}");
-  const jinjaEnd = body.indexOf("{% endif %}") + "{% endif %}".length;
-  assert.ok(jinjaStart >= 0 && jinjaEnd > jinjaStart);
-  body = body.slice(0, jinjaStart) +
-    '<tr><td colspan="3" style="text-align: center; padding: 20px;">The library is currently empty.</td></tr>' +
-    body.slice(jinjaEnd);
-  body = body.replace(/data-message="\{\{ toast_message \}\}"/g, 'data-message=""')
-    .replace(/data-error="\{\{ 'true' if toast_type == 'error' else 'false' \}\}"/g, 'data-error="false"')
-    .replace(/\{\{ url_for\('check_user'\) \}\}/g, "/api/attendance/check")
-    .replace(/<script src="script.js"><\/script>/, "")
-    .replace('<div id="toast" data-message="" data-error="false">\n  </div>', "")
-    .replace(/(    <\/div>\n)(\s*)$/, "$1  </div>\n$2");
-  assert.equal(studentMarkup, body);
+test("React kiosk preserves visible structure and selector contracts without legacy markup injection", () => {
+  const html = renderToStaticMarkup(createElement(StudentPanel));
+  const requiredIds = ["digital-clock", "digital-date", "login-overlay", "login-id", "login-pass", "login-submit", "login-error",
+    "entries-today", "currently-inside", "peak-hour", "logo", "loginPanel", "roleSelection", "enrollment", "enrollInput",
+    "enrollError", "submitBtn", "main-ui", "logout-btn", "toast"];
+  for (const id of requiredIds) assert.equal(html.split('id="'+id+'"').length, 2, id);
+  assert.ok(html.includes('class="legacy-student-root" style="height:100%"'));
+  assert.ok(html.includes('class="summary-panel"'));
+  assert.ok(html.includes('class="live-status-panel"'));
+  assert.ok(html.includes('class="developer-credits"'));
+  assert.ok(html.includes('id="enrollment" class="hidden"'));
+  assert.ok(html.includes('data-role="Student"'));
+  assert.ok(html.includes('data-role="Faculty"'));
+  assert.ok(!html.includes('id="enrollForm"'));
+  assert.ok(!readFileSync("src/app/page.tsx", "utf8").includes("dangerouslySetInnerHTML"));
+});
+
+test("React visitor rows escape names and registration codes rather than injecting HTML", () => {
+  const html = renderToStaticMarkup(createElement(LiveVisitors, { visitors: [{ code: "<script>", name: "<img src=x onerror=alert(1)>" }] }));
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<img src=x"));
 });

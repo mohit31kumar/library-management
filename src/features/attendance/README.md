@@ -1,21 +1,26 @@
-# Student/Faculty Portal — Phase 03
+# Student / Faculty Attendance Feature
 
-The Next.js home page retains the original Students/index.html layout and interaction flow:
-- trusted static legacy HTML DOM, unchanged stylesheet, original background/logo bytes,
-  original Jost font, glass overlay, clock, summary, live inside table, keyboard flow,
-  animated logo, and credits;
-- only obsolete Flask Jinja placeholders and duplicated invisible toast were replaced;
-- the refined frosted glass appearance is provided by a separate, scoped
-  `student-frosted.css` paint-only layer, leaving the original stylesheet, assets,
-  component geometry, selectors, transitions and controller unchanged.
+The kiosk follows the application feature-based React structure. The home route
+(`src/app/page.tsx`) loads the existing style assets and renders `StudentPanel`.
 
-A client controller connects existing visible controls to protected API routes.
-The backend uses kiosk credentials configured through environment variables,
-signed HttpOnly sessions, read-only status/statistics, and transactional check-in/out.
-No legacy plaintext password verification is used.
+- `student-panel.tsx` composes the existing kiosk layout.
+- `components/` contains the login overlay, clock, live report, visitor table,
+  registration UI and credits.
+- `hooks/use-student-kiosk.ts` owns session state, keyboard handling, polling,
+  transition timing, validation and attendance submission.
+- `services/kiosk-api.ts` owns typed requests to the existing kiosk APIs.
+- `kiosk-model.ts` owns state transitions, timing constants and clock formatting.
+- `validation.ts`, `time.ts` preserve existing registration and attendance rules.
+- `student-frosted.css` is the approved scoped paint-only layer over the unchanged
+  original stylesheet and campus/logo assets (`public/student-legacy/`).
 
-Status: the original stylesheet and image assets remain covered by byte-equality
-tests. The frosted layer was verified in Chromium at 1440 × 900 with simulated
-API responses: login, idle, role selection and registration retained their
-original component geometry; keyboard and attendance interactions were exercised.
-Live MySQL/MariaDB attendance verification is still required before deployment.
+Student and faculty use the same kiosk login and existing status/check API
+sequence. React state replaces manually attached DOM handlers and raw HTML
+injection. The unused Flask hidden form is removed; the existing request payload
+remains role + code. Global keyboard controls and the 400/200/500 ms logo/panel
+transitions, 15-second polling and four-second notification are preserved.
+
+The legacy files in `lagacy/` remain reference copies. No database schema,
+authentication endpoints or attendance operations are changed. Verification
+uses deterministic component renders, existing asset-parity tests, state and
+request tests; live database verification is required before deployment.
