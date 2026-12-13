@@ -1,5 +1,5 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import { LIBRARY_OPEN_TIME, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
 import { getPool } from "@/server/db/client";
 import {
@@ -35,9 +35,8 @@ type DBEvent = RowDataPacket & {
  * auto-exit counts: these are NOT stored in lib_main.
  * Every date-window chart uses the selected period, both endpoints inclusive.
  */
-export async function getAdminAnalytics(range: RangeKey, now = new Date()): Promise<DashboardAnalytics> {
+export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: Pick<Pool, "query"> = getPool()): Promise<DashboardAnalytics> {
   const period = getPeriod(range, now);
-  const db = getPool();
   const args = [period.start, period.end];
   const [
     [statusRows], [totalRows], [previousRows], [dailyRows], [dailyExitRows], [dailyRoleRows],
