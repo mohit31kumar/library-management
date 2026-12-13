@@ -14,7 +14,7 @@ Student portal's HTML, CSS and assets remain unchanged.
 - Header registration search opens the existing visitor history workflow.
 - Live visitor pagination, history pagination, Excel imports/exports and
   independent admin logout are preserved.
-- Analytics PDF uses selected dates and aggregated record values.
+- Analytics PDF and XLSX use the shared scoped report model, complete date series and an independent selected calendar date.
 
 ## Real metrics and charts
 - Current open attendance sessions, today's check-ins and today's exits (IST).

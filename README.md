@@ -20,7 +20,7 @@ The Library Management System digitizes student and faculty entry and exit, trac
 | Portal | Route | Purpose |
 | --- | --- | --- |
 | Visitor kiosk | `/` | Authenticated desk, student/faculty check-in and check-out, live statistics |
-| Admin | `/admin` | Protected analytics, live visitors, attendance history, Excel import/export and PDF reports |
+| Admin | `/admin` | Protected analytics, live visitors, attendance history, Excel import/export and PDF/XLSX analytics reports |
 | Developer | `/developer` | Optional separately authenticated workspace explorer and local-only command console |
 
 ## Architecture
@@ -72,7 +72,7 @@ Faculty numbers are matched exactly. Attendance uses the role and full registrat
 - Live occupancy, daily check-ins, unique visitors and average recorded stay.
 - Daily and role-based trends, hourly traffic, activity heatmap and department analytics.
 - Searchable, paginated attendance history with role filters.
-- Excel directory imports and exports, daily/date-range attendance exports and PDF analytics reports.
+- Excel directory imports and exports, daily/date-range attendance exports and PDF/XLSX analytics reports.
 - Mixed four- and five-digit faculty imports with validation and transactional upserts.
 
 ### Developer workspace
@@ -209,3 +209,17 @@ Runs lint, TypeScript checks, automated tests and a production build. GitHub Act
 - [Faculty registration compatibility](docs/FACULTY_REGISTRATION_COMPATIBILITY.md)
 - [Developer workspace](docs/PHASE_05_DEVELOPER.md)
 - [Attendance cleanup](docs/PHASE_06_ATTENDANCE_CLEANUP.md)
+
+
+### Admin analytics exports
+
+From **Overview** or **Analytics**, select **Export report**, choose PDF or
+XLSX, review the selected 7/30/90-day period and calendar date, then download.
+PDF provides a branded paginated report; XLSX provides nine analytical
+worksheets. The **Imports & exports** page remains the place for raw
+attendance records and compatible student/faculty directory files.
+Raw attendance exports include visits entering or exiting during the
+selected dates (IST); empty exports contain column headers.
+
+The report endpoints share one read-only data snapshot per requested report.
+See [analytics feature notes](src/features/analytics/README.md).
