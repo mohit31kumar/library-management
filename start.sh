@@ -16,4 +16,4 @@ if [[ ! -f .env.local || ! -r .env.local ]]; then
   exit 1
 fi
 
-exec npm run start:lan
+exec npm run start:lan -- "$@"

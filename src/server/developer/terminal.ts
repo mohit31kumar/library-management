@@ -1,6 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
-import { developerTerminalMode } from "./policy";
+import { developerTerminalEnabled } from "./policy";
 import { getWorkspaceDirectory } from "./workspace";
 
 const MAX_OUTPUT_MIB = 100;
@@ -10,10 +10,10 @@ const MAX_COMMAND = 10000;
 
 /**
  * Runs a shell with the server process's OS permissions. The caller verifies
- * the developer session, request origin and transport.
+ * the developer session and exact origin.
  */
 export async function runLocalCommand(command: string, directory = "") {
-  if (!developerTerminalMode()) {
+  if (!developerTerminalEnabled()) {
     throw new Error("Terminal disabled.");
   }
   if (!command.trim()) return { success: true, output: "", error: "", return_code: 0 };

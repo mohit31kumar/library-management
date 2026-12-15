@@ -1,127 +1,66 @@
-# Phase 05 — Developer Workspace
+# Developer workspace
 
-## Updated decision
-The developer panel is no longer deferred. It has been approved for
-migration, including terminal functionality, with a modern responsive redesign.
+The developer panel provides an independently authenticated workspace
+explorer and terminal over the same private HTTP server as the kiosk and admin.
+Open the printed `/developer/login` URL from a LAN device. Both explorer
+and command execution are available by default after configuring credentials
+and the workspace; neither depends on production/development mode.
 
-## Functionality retained
-The previous Flask dev_panel has login, file navigation, breadcrumbs,
-upload, delete (including folders), download, and a shell command console.
-All seven experiences are available in the new Next.js workspace:
-- Developer login: /developer/login
-- Modern file explorer and console: /developer
-- Dedicated auth APIs: /api/developer/auth/login and /logout
-- File listing, creation, renaming, upload, delete and download: /api/developer/files/*
-- Terminal command execution: /api/developer/terminal
+## Configuration
 
-This is a feature-based React/Next.js implementation, not copied old HTML.
+- `DEVELOPER_PANEL_ENABLED=false` disables the portal and its APIs.
+- `DEVELOPER_TERMINAL_ENABLED=false` disables command execution while keeping
+  the file manager. Unset flags and true permit access.
+- Retired `DEVELOPER_LAN_TERMINAL_ENABLED=false` is honored until removed
+  from the environment, so upgrading never overrides a prior explicit denial.
+- Restart after editing configuration. Changing terminal privilege invalidates
+  existing developer sessions and requires a fresh sign-in.
 
-## Authentication
-- No database.password or legacy plaintext password lookup.
-- Developer is a separate role: DEV session cookie is independently signed
-  by DEVELOPER_SESSION_SECRET, expires after one hour, HttpOnly,
-  SameSite=Strict, Secure on HTTPS deployments. Trusted HTTP LAN sign-in
-  omits Secure after validating the request origin.
-- Admin/kiosk cookies do not authorize developer endpoints.
-- Login: scrypt salted hash from DEVELOPER_PASSWORD_HASH; max five
-  failed attempts per 15 minutes per process. A shared limiter is needed
-  before operating multiple Node.js instances.
-- State-changing actions require same-origin. Set APP_ORIGIN behind a reverse
-  proxy to the exact public browser origin.
+Use a dedicated unprivileged OS process account, an existing dedicated absolute
+workspace (not the source repository, home, disk root or .git), and separate
+developer credentials and signing secret.
 
-## Workspace file operations
-- Explicit DEVELOPER_WORKSPACE_ROOT must be an existing absolute directory.
-- The application's process OS user needs appropriate permissions ONLY there.
-- Rejects absolute paths and traversal; checks directory boundaries,
-  symlinks, and disallows removing the root itself.
-- Upload: 5 MB maximum per file, no overwriting. Download: 15 MB maximum.
-- Create an empty file or folder; rename files/folders in place. Root rename is
-  blocked, and conflicting names are rejected. Operations are serialized within
-  a server process, not across external processes.
-- Explorer: expandable directory tree, navigation history, parent/breadcrumb
-  navigation, per-directory search, sortable metadata, selection, row actions,
-  multiple uploads, and explicit destructive confirmation.
-- Delete: irreversible, requires UI confirmation. It may recursively delete
-  all contents of a selected folder.
-- Listing: first 1000 entries per directory; symbolic links are blocked.
-- As with most pathname checks, concurrent adversarial local filesystem
-  mutation could produce time-of-check/time-of-use races. This is not a
-  multi-tenant or hostile-host filesystem isolation boundary.
+Generate a password hash with a strong unique password in Bash:
 
-## Shell terminal
-The Flask version ran arbitrary commands via shell=True on a listening
-0.0.0.0 service and authenticated with a forgeable static cookie. That was
-an unsafe remote-code-execution endpoint.
+```bash
+read -rs -p "Developer password: " DEVELOPER_PASSWORD_TO_HASH; echo
+export DEVELOPER_PASSWORD_TO_HASH
+node --import tsx scripts/generate-developer-hash.ts
+unset DEVELOPER_PASSWORD_TO_HASH
+```
 
-The terminal executes one command at a time with `sh` on Linux and `cmd` on
-Windows. It captures stdout, stderr, and exit codes. Access requires an
-independent developer session and same-origin requests.
+Set `DEVELOPER_PASSWORD_HASH` to the resulting salt:hash and configure
+`DEVELOPER_LOGIN_ID`, an independent random `DEVELOPER_SESSION_SECRET` (32+
+characters), and `DEVELOPER_WORKSPACE_ROOT`. See [LAN access](LAN_ACCESS.md).
 
-- For loopback development, set `DEVELOPER_TERMINAL_ENABLED=true` and use a
-  loopback browser URL and Origin.
-- For LAN access, set `DEVELOPER_LAN_TERMINAL_ENABLED=true` and use the
-  HTTPS LAN launcher. Sign in again to obtain a session with terminal access.
-  [LAN terminal setup](LAN_ACCESS.md#developer-terminal-on-the-lan)
-- Web commands have a 100-second timeout, a 100 MiB combined output cap, and a
-  1000-character maximum. The child process gets an explicit set of environment variables.
-- Each command starts in the selected tab's validated workspace directory
-  (root by default). Use the explorer folder or return to root. cd does not
-  persist between commands, matching the request-per-command behavior.
-- Up to six independent browser tabs, each with its own input, recent command
-  history, directory and transcript. Commands execute one at a time in the UI.
-  Output can be copied or cleared; auto-scroll can be toggled. Pending commands
-  display running state and completed commands show the exit code and elapsed time.
-- These tabs are command histories, not persistent shells or PTYs. They do not
-  survive a browser refresh. A Stop/Kill control is intentionally absent because
-  the bounded one-shot runner cannot reliably terminate all descendants.
+## Authentication and operations
 
-IMPORTANT: A shell with cwd inside a workspace is NOT a sandbox. Commands
-can access other files and start subprocesses. The timeout applies to the
-direct shell and is not a containment guarantee for subprocess descendants.
-Run the service as an unprivileged OS user with minimal filesystem
-permissions. For local development, bind Next.js to loopback:
+- Independent signed, HttpOnly, SameSite=Strict HTTP session, one-hour expiry.
+- Admin and kiosk cookies cannot authorize developer operations. Mutations
+  and commands require exact matching HTTP Origin and permitted listener Host.
+- Explorer supports breadcrumbs, navigation, sorting, selection, file/folder
+  creation, rename, upload, download and confirmed deletion.
+- Paths are checked against the workspace root; absolute paths, traversal,
+  symlinks and deleting/renaming the root are blocked. Recursive deletion
+  remains irreversible after confirmation. Path checks are not an isolation
+  boundary against adversarial simultaneous modification by other OS processes.
+- Terminal runs one real shell command at a time on the server using sh (Linux)
+  or cmd (Windows). Up to six browser command-history tabs; working directory,
+  output, duration and exit status are tracked. Tabs are not persistent shells.
+- Commands use the existing 100-second timeout and 100 MiB output cap.
+  No inherited database or session-secret environment variables are passed.
+  The actual API command limit is 1,000 characters.
+- Copy output has a plain-HTTP clipboard fallback; if the browser blocks
+  copying, select the transcript manually.
 
-  npm run dev -- --hostname 127.0.0.1
+**Important:** The shell is not sandboxed by the selected working directory.
+Commands have the OS permissions of the application process; children can
+outlive the direct command timeout. HTTP sends credentials, tokens and
+commands unencrypted. Use only an isolated trusted LAN and never expose this
+server publicly. Restrict the bind with `SERVER_HOST=127.0.0.1` if needed.
 
-## Local setup
+## Verification
 
-For access from another device, see [LAN developer workspace setup](LAN_ACCESS.md#developer-workspace).
-
-1. Prepare an empty developer workspace that is NOT the repository root:
-   mkdir -p /home/you/library-workspace
-2. Run npm install and copy .env.example to .env.local.
-3. Set DEVELOPER_PANEL_ENABLED=true, DEVELOPER_LOGIN_ID and an independent
-   DEVELOPER_SESSION_SECRET of at least 32 random characters.
-4. Generate the developer password hash without passing it as a CLI argument:
-   read -rs DEVELOPER_PASSWORD_TO_HASH
-   export DEVELOPER_PASSWORD_TO_HASH
-   npm run developer:hash
-   unset DEVELOPER_PASSWORD_TO_HASH
-   Copy the salt:hash output into DEVELOPER_PASSWORD_HASH.
-5. Set DEVELOPER_WORKSPACE_ROOT to the absolute path of the workspace.
-6. For the local terminal, set DEVELOPER_TERMINAL_ENABLED=true and start
-   development mode bound to loopback with the command above.
-7. Open http://127.0.0.1:3000/developer/login, login and test safely:
-   - browse nested folders and breadcrumbs
-   - upload new file, download it, delete file/folder
-   - terminal commands such as pwd, ls, git --version (on Linux)
-   - invalid password and unauthorized API requests
-   - path traversal and symlink attempts
-   - confirm that commands require a valid developer session and matching Origin
-
-## Verification boundaries
-- Offline tests validate path and terminal execution policy.
-- Automated tests use an isolated temporary directory and verify create, rename,
-  collisions, traversal, symlink blocking, upload/download/delete, timestamps,
-  local command working directories, and production terminal rejection.
-- GitHub Actions compiles the UI and routes without live database connectivity.
-- Local authenticated HTTP and Chromium smoke checks use only temporary test
-  files and local credentials; they cover the redesigned explorer and terminal,
-  not production deployment.
-- The student page UI/files, admin module, original dev_panel Flask and main
-  branch remain unchanged.
-
-## Rollback
-Remove or unset DEVELOPER_PANEL_ENABLED to disable the developer workspace.
-Unset the relevant terminal flag and restart to disable shell commands.
-No DB schema changes were made. Original Flask code remains on main.
+Use synthetic credentials and an isolated temporary directory. Tests cover
+role separation, HTTP sessions, configured disable flags, file CRUD, traversal,
+symlinks, command working directory, and production HTTP terminal execution.

@@ -5,14 +5,14 @@ test("protected analytics and raw export routes deliver valid files, validate in
   execFileSync(process.execPath,["--conditions=react-server","--import","tsx","-e",`
     const assert=require("node:assert/strict"),ExcelJS=require("exceljs");
     const {NextRequest}=require("next/server");
-    const {issueAdminSession}=require("./src/server/auth/admin-session.ts");
+    const {issueAdminSession,ADMIN_COOKIE}=require("./src/server/auth/admin-session.ts");
     const {indiaClock}=require("./src/features/attendance/time.ts");
     const {shiftISODate}=require("./src/features/analytics/dashboard-model.ts");
     const {GET:analytics}=require("./src/app/api/admin/analytics-export/route.ts");
     const {GET:raw}=require("./src/app/api/admin/export/route.ts");
     process.env.ADMIN_LOGIN_ID="export-smoke-test";
     process.env.ADMIN_SESSION_SECRET="export-smoke-test-secret-only-for-tests";
-    const cookie="library_admin="+issueAdminSession("export-smoke-test").token;
+    const cookie=ADMIN_COOKIE+"="+issueAdminSession("export-smoke-test").token;
     const today=indiaClock().date,selected=shiftISODate(today,-35),yesterday=shiftISODate(today,-1);
     const req=(pathname,query,auth=true)=>new NextRequest("http://localhost"+pathname+"?"+query,{headers:auth?{cookie}:{}});
     let mode="normal",connectionCount=0,queries=[],commits=0,rollbacks=0,releases=0;

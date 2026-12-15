@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-export const ADMIN_COOKIE = "library_admin";
+export const ADMIN_COOKIE = "library_admin_http";
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
 function signingSecret(): string {

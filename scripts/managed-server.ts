@@ -6,14 +6,16 @@ import { runAttendanceCleanup } from "../src/server/attendance/cleanup-engine";
 import { makeCleanupClock } from "../src/server/attendance/cleanup-policy";
 import { getHoursHistory } from "../src/server/settings/operating-hours";
 import path from "node:path";
+import { httpOptions } from "./http-options";
 export async function startManagedServer(
   args: string[],
   env: NodeJS.ProcessEnv,
-  command = [path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next"), ...args],
+
 ) {
   // Load the same environment as Next; explicit launcher overrides take precedence.
   Object.assign(process.env,env);
   loadEnvConfig(process.cwd(),args[0]==="dev");
+  httpOptions(args, process.env, []); // Reject invalid listener options before startup recovery.
   const pool=createPool({uri:getDatabaseUrl(),connectionLimit:2,waitForConnections:true,connectTimeout:8000});
   let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
   let active:Promise<void>|undefined;
@@ -37,6 +39,7 @@ export async function startManagedServer(
     console.error("Startup attendance recovery failed. Verify the database, run the approved migration, and restart.");
     process.exitCode=1;return;
   }
+  const command = ["--import", "tsx", path.join(process.cwd(), "scripts", "serve-http.ts"), ...args];
   const child=spawn(process.execPath,command,{stdio:"inherit",env:{...process.env,...env}});
   async function tick(){
     if(stopped)return;

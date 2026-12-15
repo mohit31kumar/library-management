@@ -14,10 +14,10 @@ overrides the redesign for the Student page only, which remains unchanged.
 
 ## Authentication and security
 - Separate ADMIN_LOGIN_ID, ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET.
-- Admin cookie library_admin is signed, HttpOnly and SameSite Strict, with an
+- Admin cookie library_admin_http is signed, HttpOnly and SameSite Strict, with an
   8-hour expiration. Admin page checks authentication before rendering.
-- Kiosk cookie library_kiosk NEVER grants access to admin endpoints.
-- Auth and import POSTs require matching Origin. Configure APP_ORIGIN behind proxies.
+- Kiosk cookie library_kiosk_http NEVER grants access to admin endpoints.
+- Auth and import POSTs require the exact HTTP Origin matching the listener Host.
 - API responses are no-store with sanitized error messages.
 - Login throttle is in-process, 5 failed attempts per 15 minutes. Shared rate
   limiting is still required before multi-instance production deployment.

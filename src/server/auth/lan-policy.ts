@@ -10,30 +10,29 @@ export function isPrivateLanAddress(address: string): boolean {
     (a === 192 && b === 168) || (a === 169 && b === 254) ||
     (a === 100 && b >= 64 && b <= 127);
 }
-
 export function lanHosts(addresses: readonly string[]): string[] {
   return [...new Set(["localhost", "127.0.0.1", ...addresses.filter(isPrivateLanAddress)])];
 }
-
-/**
- * Match the browser Origin against the actual Host header, the listener's
- * protocol and the startup interface allowlist.
- * Never permit a wildcard hostname or an arbitrary private-network address.
- */
-export function matchesLanOrigin(headers: Headers, configuredHosts = "", protocol: "http" | "https" = "http"): boolean {
-  const host = headers.get("host");
-  const origin = headers.get("origin");
-  if (!host || !origin) return false;
-  return lanHosts(configuredHosts.split(",")).some(
-    name => host.toLowerCase() === name + ":" + LAN_PORT &&
-      origin === `${protocol}://${name}:${LAN_PORT}`,
-  );
+export function parseHttpPort(value: string | undefined): number {
+  if (value === undefined) return LAN_PORT;
+  if (!/^\d{1,5}$/.test(value) || Number(value) < 1 || Number(value) > 65535) {
+    throw new Error("SERVER_PORT must be between 1 and 65535.");
+  }
+  return Number(value);
 }
-
-export function lanModeEnabled(): boolean {
-  return process.env.LIBRARY_LAN_MODE === "true";
+/** The listener sets this exact allowlist; it is not a client IP allowlist. */
+export function allowedHttpOrigin(host: string | null | undefined, hosts: readonly string[], port = LAN_PORT): string | null {
+  if (!host) return null;
+  const lower = host.toLowerCase();
+  for (const name of hosts) {
+    if (name !== "localhost" && name !== "127.0.0.1" && !isPrivateLanAddress(name)) continue;
+    if (lower === name + ":" + port || (port === 80 && lower === name)) {
+      return "http://" + name + (port === 80 ? "" : ":" + port);
+    }
+  }
+  return null;
 }
-
-export function lanHttpsEnabled(): boolean {
-  return lanModeEnabled() && process.env.LIBRARY_LAN_HTTPS === "true";
+export function matchesLanOrigin(headers: Headers, configuredHosts = "", port = LAN_PORT): boolean {
+  const expected = allowedHttpOrigin(headers.get("host"), configuredHosts ? configuredHosts.split(",") : lanHosts([]), port);
+  return expected !== null && headers.get("origin") === expected;
 }

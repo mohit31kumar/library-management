@@ -13,7 +13,7 @@ if not exist "node_modules\next\dist\bin\next" goto missing_dependencies
 node --import tsx -e "void 0" >nul 2>&1 || goto missing_dependencies
 if exist ".env.local\" goto missing_env
 if not exist ".env.local" goto missing_env
-call npm run start:lan
+call npm run start:lan -- %*
 set "launcher_exit=%errorlevel%"
 goto done
 

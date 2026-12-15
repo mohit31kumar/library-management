@@ -1,84 +1,99 @@
-# Local network operation
+# Private HTTP network operation
 
-Run `./start.sh` (Linux), `start.bat` (Windows), or `npm run start:lan`
-after running setup, configuring `.env.local`, and applying the [operating-hours migration](PHASE_06_ATTENDANCE_CLEANUP.md). Startup performs attendance recovery before serving the app. The shared launcher
-builds Next.js and starts the production server on `0.0.0.0:3000`.
+This application is self-hosted on a private, trusted LAN only. There is one
+HTTP listener for development and production. No certificate, TLS server,
+public hostname, reverse proxy or separate transport mode is required.
 
-It discovers private/link-local/shared IPv4 addresses assigned to the host
-and prints the kiosk and admin URLs. Access the printed URL from any device
-on a reachable private network. The operating system firewall must allow
-inbound TCP 3000 on the private network. Client isolation, guest Wi-Fi,
-different VLANs, and VPN routing can prevent access. Restart after the
-host's address changes. No public tunnel or router port forwarding is needed.
+1. Run setup, configure `.env.local` and apply the [operating-hours migration](PHASE_06_ATTENDANCE_CLEANUP.md).
+2. Start with `./start.sh` (Linux), `start.bat` (Windows), or `npm run start:lan`.
+   The launcher builds the app, performs startup attendance recovery and then
+   starts the HTTP listener. `npm start` uses an existing production build;
+   `npm run dev` uses the same HTTP listener and cleanup supervisor.
+3. Open a printed local IP on a second device. For example:
+   - Visitor: `http://192.168.1.100:3000/`
+   - Admin: `http://192.168.1.100:3000/admin`
+   - Developer: `http://192.168.1.100:3000/developer/login`
 
-## Security boundary
-
-The launch process sets `LIBRARY_LAN_MODE` and `LIBRARY_LAN_HOSTS` for its
-child processes. Do not set these variables in the deployment environment.
-LAN mode checks the actual Host header and exact browser Origin
-against the discovered host addresses and port 3000; it does not trust
-forwarded headers or use a wildcard origin. It does not require APP_ORIGIN.
-Both localhost and the printed IPv4 addresses may be used concurrently.
-
-Kiosk, admin, and developer session cookies remain host-only, HttpOnly and
-SameSite=Strict. Only the explicitly authorized HTTP LAN login/logout
-requests omit Secure for compatibility with browsers on private IPv4
-addresses. Normal production HTTPS mode retains Secure cookies and its
-existing APP_ORIGIN configuration. HTTP sends credentials and attendance
-data unencrypted; do not expose this mode to an untrusted or public network.
-A hostname allowlist is not a firewall. Configure the host firewall and use
-a dedicated trusted network, or deploy with HTTPS for institutional use.
+The default bind is `SERVER_HOST=0.0.0.0`, port `SERVER_PORT=3000`.
+Explicitly configure a private IPv4 bind or `127.0.0.1` to limit the
+listener, and change the port if needed. npm commands also accept
+`-- --hostname 127.0.0.1 --port 3100`. The server prints its own assigned
+eligible private IPv4 addresses, not client addresses. Restart if the host
+IP changes. Allow the configured port on the private-network firewall;
+client isolation or VLAN rules may prevent another device from connecting.
 
 ## Developer workspace
 
-Set `DEVELOPER_PANEL_ENABLED=true` in `.env.local` and configure the dedicated
-developer credentials and workspace directory. Restart the launcher and open
-the printed Developer URL from any device that can reach the server. With
-the default HTTP setup, the URL is `http://<host-LAN-IP>:3000/developer/login`.
-Sign in with the developer account. [Developer setup](PHASE_05_DEVELOPER.md#local-setup)
+The workspace and terminal are available over HTTP on the LAN by default.
+Supply distinct developer credentials and an existing absolute workspace:
 
-## Optional LAN HTTPS
-
-1. Use a PEM certificate and private key for the server's LAN IP address. Each
-   client device must trust the certificate's issuing CA. If you also plan to
-   open `localhost` or `127.0.0.1`, include those names or addresses in the certificate.
-2. Set `LAN_TLS_CERT_FILE` and `LAN_TLS_KEY_FILE` in `.env.local` to the certificate
-   and key paths.
-3. Restart using the usual launcher and open the printed HTTPS URLs. Each
-   portal uses Secure session cookies in this mode.
-
-For a temporary test on devices you control, use the server's LAN IP in the
-command below. [mkcert setup](https://github.com/FiloSottile/mkcert#readme)
-
-```sh
-mkcert -cert-file lan-cert.pem -key-file lan-key.pem 192.168.1.100 localhost 127.0.0.1
+```dotenv
+DEVELOPER_PANEL_ENABLED=true
+DEVELOPER_TERMINAL_ENABLED=true
+DEVELOPER_LOGIN_ID=library-developer
+DEVELOPER_PASSWORD_HASH=<salt:hash>
+DEVELOPER_SESSION_SECRET=<independent random 32+ character secret>
+DEVELOPER_WORKSPACE_ROOT=<absolute existing directory>
 ```
 
-Keep the server key and CA key private. Use the CA certificate to establish
-trust on test clients. [mkcert client trust setup](https://github.com/FiloSottile/mkcert#installing-the-ca-on-other-systems)
+Generate a salted password hash using the [developer setup guide](PHASE_05_DEVELOPER.md).
+Set `DEVELOPER_PANEL_ENABLED=false` to disable the entire developer portal;
+set `DEVELOPER_TERMINAL_ENABLED=false` to retain file management without
+command execution. Restart and sign in again after a privilege change.
+Missing developer credentials do not grant unauthenticated access.
 
-## Developer terminal on the LAN
+## Upgrading from the old server
 
-Complete the developer workspace and LAN HTTPS steps above. Set
-`DEVELOPER_LAN_TERMINAL_ENABLED=true` in `.env.local`. Restart with `./start.sh`
-on Linux or `start.bat` on Windows. On the client, open the printed HTTPS
-Developer URL, sign in again, and select **Terminal**. Test with `pwd` on
-Linux or `cd` on Windows.
+Remove `LAN_TLS_CERT_FILE`, `LAN_TLS_KEY_FILE`, `APP_ORIGIN`, and old
+launcher-managed `LIBRARY_LAN_*` settings from `.env.local`; they are no
+longer used. A previously explicit `DEVELOPER_LAN_TERMINAL_ENABLED=false`
+continues to disable execution as a migration safeguard. Remove that retired
+variable when adopting the unified `DEVELOPER_TERMINAL_ENABLED` setting.
+Update any existing explicit false flags if you intend to enable both tools.
 
-Commands run on the server with the application account's OS permissions.
-Run the service as an unprivileged account and keep the listener on your
-trusted LAN. Enabling the terminal requires a fresh developer sign-in over
-HTTPS. To turn it off, set `DEVELOPER_LAN_TERMINAL_ENABLED=false` and restart.
+All portals use fresh HTTP-specific cookie names so previous Secure cookies
+do not interfere with logins. Sign in again after the upgrade; passwords
+and independent session secret values do not need to change.
 
-## Implementation verification
+## Security boundary
 
-- Regression tests cover address selection, exact origin validation, HTTP
-  and HTTPS sessions and logout, authorized file operations, and terminal
-  execution with a fresh HTTPS session and explicit opt-in. The tests use
-  temporary credentials and files.
+The HTTP listener checks the actual Host against its discovered private
+addresses and port for all requests. State-changing browser requests
+require an exact matching HTTP Origin. Client-supplied forwarded headers
+are not trusted. Signed role-specific cookies remain host-only, HttpOnly,
+SameSite=Strict with existing expiration limits, but intentionally omit
+Secure for HTTP.
 
-The test environment did not expose a usable non-loopback interface, a
-Windows host or a second physical client device. Confirm that the printed
-LAN URL is reachable from a phone or another computer on the actual
-network, sign in to both portals, and verify an authorized attendance
-transaction and analytics against the configured database before rollout.
+HTTP does **not encrypt** login credentials, session tokens, commands,
+files or attendance data. Use a trusted isolated LAN, strong unique
+credentials, an unprivileged OS service account, a dedicated workspace,
+and a private-network firewall. Never port-forward or publish this service.
+The file manager enforces workspace paths; a shell runs with the server OS
+user's access and is not a filesystem sandbox.
+
+The application's managed startup and closing jobs remain unchanged.
+
+## Verification
+
+The HTTP-only server redesign passed `npm run check` (63 automated tests,
+TypeScript, production build and ESLint with zero errors and 13 existing
+warnings). Linux launcher shell syntax and Git whitespace checks passed.
+
+Production smoke testing used a synthetic database, an isolated temporary
+developer workspace, and loopback HTTP requests with simulated private IPv4
+Host/Origin pairs. All ten smoke-test groups passed:
+
+- Linux launcher, HTTP listener and startup cleanup.
+- Host allowlist enforcement and access from a second private address.
+- Kiosk HTML and production static assets.
+- Independent kiosk, admin and developer logins and pages.
+- Role isolation and rejection of cross-origin terminal requests.
+- Authenticated file creation and directory listing.
+- Authenticated production terminal command execution.
+- HTTP logout.
+- Explicit terminal disable while retaining file management.
+- Explicit developer-panel disable.
+
+Live database connectivity, Windows launcher execution, physical second-device
+connectivity, and hydrated browser interaction remain deployment acceptance
+checks. No database schema or attendance records were changed by these tests.
