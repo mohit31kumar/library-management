@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/student-legacy/logo.png" alt="Poornima University" width="180" />
+
 # Library Management System
 
 **Digital visitor attendance · Live library analytics · Developer workspace**
@@ -7,80 +9,123 @@
 A self-hosted library attendance and operations platform for Poornima University.
 
 ![Next.js](https://img.shields.io/badge/Next.js-App_Router-000000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-MariaDB-4479A1?logo=mysql&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
+
+[Workflows](#application-workflows) · [Analytics and exports](#analytics-and-exports) · [Setup](#getting-started) · [Architecture](#architecture) · [Verification](#verification)
 
 </div>
 
 ## About the project
 
-The Library Management System digitizes student and faculty entry and exit, tracks library occupancy, and provides librarians with attendance history, analytics and spreadsheet reports. It runs as one full-stack Next.js application backed by the existing MySQL/MariaDB database.
+The Library Management System replaces manual visitor logging with digital student and faculty check-in/check-out, live occupancy monitoring and actionable attendance analytics. It is designed for a library desk and its administrators, with an optional developer workspace for local maintenance.
+
+The three portals run in a single full-stack Next.js application using the existing MySQL/MariaDB database. The application can be accessed from browsers on the same local network.
 
 | Portal | Route | Purpose |
 | --- | --- | --- |
-| Visitor kiosk | `/` | Authenticated desk, student/faculty check-in and check-out, live statistics |
-| Admin | `/admin` | Protected analytics, live visitors, attendance history, Excel import/export and PDF/XLSX analytics reports |
-| Developer | `/developer` | Optional separately authenticated workspace explorer and local-only command console |
+| Visitor kiosk | `/` | Registration-based entry and exit, live visitor list and daily statistics |
+| Admin panel | `/admin` | Live operations, attendance history, calendar analytics and PDF/XLSX reports |
+| Developer panel | `/developer` | Separately authenticated file manager and local command terminal |
 
-## Architecture
+## Application workflows
 
-```mermaid
-flowchart LR
-    K[Visitor kiosk] --> N[Next.js App Router]
-    A[Admin dashboard] --> N
-    D[Developer workspace] --> N
-    N --> S[Server authentication and APIs]
-    S --> T[Attendance and analytics]
-    T --> M[(MySQL / MariaDB)]
-    S --> W[Restricted workspace]
-    J[Optional external scheduler] --> T
-```
+### Visitor kiosk
 
-**Stack:** Next.js, React, TypeScript, Tailwind CSS, Lucide, Recharts, Drizzle ORM, mysql2, ExcelJS and jsPDF. Node.js 22 or newer is required.
+The student/faculty panel retains its familiar university branding and background with refined frosted-glass styling, live statistics and expandable developer credits.
 
-## Current application workflow
-
-### Visitor attendance
-
-The original visitor interface is retained. A kiosk operator signs in, selects the visitor role and submits the registration code.
+1. The library desk operator signs in.
+2. Select **Student** or **Faculty** and enter the registration code.
+3. The server resolves the visitor's identity and determines whether to record an entry or exit.
+4. The kiosk updates the live visitor list, visitor count and daily statistics.
 
 ```mermaid
 flowchart TD
-    L[Kiosk sign-in] --> R[Select Student or Faculty]
-    R --> V[Validate registration]
-    V --> F{Unique matching visitor?}
-    F -->|No| E[Show error]
-    F -->|Yes| C{Open attendance session?}
-    C -->|Yes| X[Record exit]
-    C -->|No| H{Entry hours 07:00 to 23:00 IST?}
+    A[Kiosk sign-in] --> B[Choose Student or Faculty]
+    B --> C[Enter registration code]
+    C --> D{Unique valid identity?}
+    D -->|No| E[Show validation error]
+    D -->|Yes| F{Open attendance session?}
+    F -->|Yes| G[Record exit]
+    F -->|No| H{Entry permitted?}
     H -->|Yes| I[Record entry]
     H -->|No| E
-    X --> U[Refresh live statistics]
-    I --> U
+    G --> J[Refresh live attendance]
+    I --> J
 ```
 
-| Role | Registration rule | Example |
+| Visitor | Registration input | Valid examples |
 | --- | --- | --- |
-| Student | Last five digits, leading zeros allowed | `01234` |
-| Faculty | Full four- or five-digit number, no leading zeros | `1234`, `11234` |
+| Student | Last five digits; leading zero allowed | `01234`, `12345` |
+| Faculty | Full four- or five-digit number; no leading zero | `1234`, `11234` |
 
-Faculty numbers are matched exactly. Attendance uses the role and full registration together, so overlapping digits and student/faculty identities remain independent. Ambiguous matches and conflicting open records are rejected for review. Exits are allowed outside entry hours.
+Four-digit legacy and five-digit new faculty registrations coexist without padding or truncation. Faculty identities are matched exactly; student and faculty identities remain separate. Ambiguous matches and conflicting open records are rejected rather than modifying the wrong person's attendance.
 
-### Admin dashboard
+Entry hours are **07:00–23:00 IST**. Registered visitors can record their exit outside entry hours.
 
-- Live occupancy, daily check-ins, unique visitors and average recorded stay.
-- Daily and role-based trends, hourly traffic, activity heatmap and department analytics.
-- Searchable, paginated attendance history with role filters.
-- Excel directory imports and exports, daily/date-range attendance exports and PDF/XLSX analytics reports.
-- Mixed four- and five-digit faculty imports with validation and transactional upserts.
+### Admin panel
+
+A clean, light dashboard gives librarians access to operational data without clutter.
+
+| Section | What it provides |
+| --- | --- |
+| Overview | Live occupancy, daily check-ins and exits, unique visitors, recorded visit duration and key trends |
+| Analytics | 7/30/90-day trends, visitor breakdown, hourly traffic, department insights, visit outcomes and attendance calendar |
+| Live visitors | Current open attendance sessions |
+| Attendance history | Searchable, paginated attendance records with filters |
+| Imports & exports | Student/faculty directory imports/exports and raw attendance workbooks |
+
+#### Attendance calendar
+
+- Today's check-ins, check-outs and unique visitors are shown by default.
+- Navigate to earlier months using the previous/next arrows and select a date to view its summary.
+- **Today** returns to the current day. Future dates are not selectable.
+- Heatmap intensity reflects check-ins relative to the displayed month.
+- Calendar selection is independent of the main analytics range.
+
+### Analytics and exports
+
+From **Overview** or **Analytics**, select **Export report**, choose PDF or XLSX, review the current 7/30/90-day range and choose the selected calendar day or Today. Download the generated report.
+
+```mermaid
+flowchart LR
+    A[Admin analytics] --> B[Choose period and calendar day]
+    B --> C[Export report]
+    C --> D[Read-only report snapshot]
+    D --> E[Paginated PDF]
+    D --> F[Nine-sheet XLSX]
+    G[Imports and exports] --> H[Raw attendance XLSX]
+    G --> I[Directory XLSX]
+```
+
+| Format | Contents |
+| --- | --- |
+| Analytics PDF | Branded, paginated A4 report with daily trends, all 24 hourly buckets, calendar, selected-day summary, visitor breakdown, departments, visit outcomes, busiest days and anomalies |
+| Analytics XLSX | Nine structured worksheets with numeric values, native dates/times, filters, frozen headers and calendar intensity colours |
+| Raw attendance XLSX | One record per qualifying visit, including visits that entered or exited during the inclusive date range |
+| Directory XLSX | Student or faculty records using the exact compatible import headers; registration numbers retained as text |
+
+The analytical workbook contains **Summary**, **Daily Trends**, **Visitor Breakdown**, **Hourly Activity**, **Attendance Calendar**, **Departments**, **Visit Outcomes**, **Busiest Days** and **Anomalies**. It provides chart-ready data, not embedded Excel chart objects.
+
+Reports use a fresh, read-only data snapshot and require an admin session. Report times and date boundaries use IST. Raw exports are limited to 20,000 visits and 366 inclusive days; empty raw exports retain column headers.
+
+For directory updates, download the appropriate workbook, retain its exact headers, update the records and import the XLSX file. Imports support up to 2 MB and 2,000 data rows, validate registration formats and apply transactional upserts. Both faculty registration lengths remain supported.
+
+See the [analytics export documentation and smoke-test report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md) for implementation details and limitations.
 
 ### Developer workspace
 
-- Expandable folder tree, breadcrumbs, navigation history, search and sorting.
-- File/folder creation, rename, upload, download and confirmed deletion within a configured workspace.
-- Separate terminal interface with command tabs, history, output and exit status.
-- Disabled by default; the real shell is restricted to trusted loopback development, never LAN or production. Terminal tabs are not persistent shell sessions.
+The optional developer panel provides a file manager and separately managed command terminal.
+
+- **Explorer:** expandable folders, breadcrumbs, back/forward navigation, search, sorting, file metadata and selection.
+- **File operations:** create files/folders, rename, upload, download and delete with confirmation.
+- **Terminal:** up to six command tabs, independent working directories and history, output copying/clearing, auto-scroll, execution duration and exit status.
+
+Terminal tabs are bounded, one-command-at-a-time histories, not persistent shell or PTY sessions. File operations are constrained to the configured workspace; command execution is **not** a filesystem sandbox.
+
+The developer panel and terminal are disabled by default and by the LAN start scripts. The real shell is for explicitly enabled, trusted loopback development only and is blocked in production. See [developer configuration](docs/PHASE_05_DEVELOPER.md).
 
 ## Getting started
 
@@ -91,36 +136,47 @@ git clone --branch new-application --single-branch https://github.com/mohit31kum
 cd library-management
 ```
 
-Prerequisites: Git (if cloning), internet access for dependency installation, and an existing compatible MySQL/MariaDB database. Use a sanitized test database first. Do not import real university data into an untrusted environment.
+Requirements: Node.js 22 or newer, npm, Git (if cloning), internet access for setup, and an existing compatible MySQL/MariaDB database. Use a sanitized test database first; the setup scripts do **not** install MySQL or create its schema.
 
 ### 2. Run setup
 
-| Linux | Windows (Command Prompt) |
-| --- | --- |
-| `chmod +x setup.sh start.sh` | `setup.bat` |
-| `./setup.sh` | |
+**Linux (Bash)**
 
-Setup checks Node.js, installs it if needed (nvm on Linux, winget on Windows), creates `.env.local` if missing and runs `npm install`. Linux requires curl for automatic Node installation. Reopen the Windows terminal if the Node installer has not refreshed PATH.
+```bash
+chmod +x setup.sh start.sh
+./setup.sh
+```
+
+**Windows (Command Prompt)**
+
+```bat
+setup.bat
+```
+
+The setup scripts check Node.js and npm, install Node when needed (nvm on Linux, winget on Windows), create `.env.local` from the example if missing, and run `npm install`. Linux requires curl for automatic Node installation. On Windows, reopen the terminal if the Node installation has not refreshed PATH.
 
 ### 3. Configure the environment
 
-Edit `.env.local` using [the example](.env.example). Set:
+Edit `.env.local` using [the environment template](.env.example).
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Scoped MySQL connection URL |
-| `KIOSK_LOGIN_ID`, `KIOSK_PASSWORD_HASH` | Visitor kiosk credentials |
+| `DATABASE_URL` | MySQL/MariaDB connection URL |
+| `APP_TIMEZONE` | `Asia/Kolkata` |
+| `KIOSK_LOGIN_ID`, `KIOSK_PASSWORD_HASH` | Library desk credentials |
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD_HASH` | Independent admin credentials |
-| `SESSION_SECRET`, `ADMIN_SESSION_SECRET` | Separate random signing secrets, at least 32 characters each |
-| `APP_ORIGIN` | Exact browser origin when needed, particularly behind a proxy |
+| `SESSION_SECRET`, `ADMIN_SESSION_SECRET` | Separate random signing secrets (at least 32 characters each) |
+| `APP_ORIGIN` | Exact browser origin, when required for LAN/proxy access |
 
-Generate each signing secret separately:
+Generate each signing secret independently:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Generate a salted scrypt password hash using a strong password supplied in an environment variable. On Linux (Bash):
+Generate salted scrypt password hashes using your own strong passwords (at least 12 characters). Do not use a shared or fixed password.
+
+**Linux (Bash)**
 
 ```bash
 read -rsp 'Password: ' LIBRARY_HASH_PASSWORD; echo
@@ -129,7 +185,7 @@ node -e 'const c=require("node:crypto"),s=c.randomBytes(16).toString("hex"); con
 unset LIBRARY_HASH_PASSWORD
 ```
 
-On Windows (PowerShell):
+**Windows (PowerShell)**
 
 ```powershell
 $credential = Get-Credential -UserName library -Message "Enter a strong password"
@@ -138,58 +194,93 @@ node -e "const c=require('node:crypto'),s=c.randomBytes(16).toString('hex'); con
 Remove-Item Env:LIBRARY_HASH_PASSWORD
 ```
 
-Repeat with different passwords for kiosk and admin; paste the respective outputs into the hash variables. Do not commit passwords, hashes or secrets. Use a least-privilege database account with required SELECT/INSERT/UPDATE permissions, not DDL or legacy password access.
+Repeat with a different password for each portal and paste the corresponding hashes into the environment file. Keep credentials and secrets out of Git. Use a least-privilege database user with the required SELECT/INSERT/UPDATE permissions on attendance and directory tables, not DDL or access to the legacy password table.
+
+Verify database connectivity and expected schema:
 
 ```bash
 npm run db:verify
 ```
 
-### 4. Start on the local network
+### 4. Start and access the application over LAN
 
-| Linux | Windows |
+| Linux | Windows (Command Prompt) |
 | --- | --- |
 | `./start.sh` | `start.bat` |
 
-The launchers run `npm run dev -- --hostname 0.0.0.0 --port 3000` and print available IPv4 addresses.
+Both launchers start the Next.js development server on all interfaces at port 3000 and print the host's available LAN IPv4 addresses.
 
 ```mermaid
 flowchart LR
-    P[Phone browser] --> LAN[Private Wi-Fi / LAN]
-    L[Laptop browser] --> LAN
-    K[Kiosk browser] --> LAN
-    LAN --> H[Host computer :3000]
-    H --> DB[(MySQL)]
+    A[Mobile browser] --> N[Private Wi-Fi / LAN]
+    B[Laptop browser] --> N
+    C[Library kiosk] --> N
+    N --> H[Next.js host - port 3000]
+    H --> M[(MySQL / MariaDB)]
 ```
 
-On another device connected to the same network, open the host's printed LAN address, for example:
+- On the host: `http://localhost:3000/`
+- On another device connected to the same network: `http://<host-LAN-IP>:3000/`
+- Admin panel: `http://<host-LAN-IP>:3000/admin`
 
-- Visitor: `http://192.168.1.100:3000/`
-- Admin: `http://192.168.1.100:3000/admin`
+For example, if the host's address is `192.168.1.100`, other devices open `http://192.168.1.100:3000`. No client-side installation is required. Allow inbound TCP port 3000 on the private-network firewall if necessary.
 
-Allow inbound TCP 3000 on the private-network firewall if necessary. If login returns 403, set APP_ORIGIN to the exact LAN URL used by browsers and restart. Use the same origin consistently. No client-side installation is needed.
+If login returns HTTP 403, set `APP_ORIGIN` to the exact browser origin being used (including port) and restart. Use that origin consistently across browsers.
 
-> **Security:** The LAN launchers use development mode for HTTP cookie compatibility and explicitly disable the developer panel and terminal. HTTP is unencrypted; use only a trusted isolated test network. For institutional use, configure HTTPS, production build/start and appropriate access controls. Do not forward port 3000 to the internet.
+> **Security:** The start scripts use development mode for HTTP cookie compatibility and explicitly disable the developer panel and terminal. HTTP does not encrypt credentials. Use only a trusted, isolated test LAN; do not forward port 3000 to the internet. For institutional use, configure HTTPS, production build/start, suitable access controls, backups and monitoring.
 
-### Optional local developer workspace
+### 5. Optional local maintenance
 
-Follow [Developer workspace configuration](docs/PHASE_05_DEVELOPER.md) for a dedicated directory, separate credentials and loopback-only startup. Do not enable the shell on a network-bound server.
+For a developer-only environment, configure independent credentials and an existing dedicated workspace through [the developer setup guide](docs/PHASE_05_DEVELOPER.md). Bind to `127.0.0.1`, use an unprivileged OS account, and never enable the shell on a LAN-bound or production server.
 
-### Optional automatic checkout
+Automatic checkout is opt-in and disabled by default. Review the library's actual policy and approval before enabling it. The current default cutoff is 23:00 IST; explicitly configured cutoffs and existing installed timers are not changed automatically. Use `npm run attendance:cleanup` for a dry-run review after configuring the job. An approved external scheduler must run after the chosen cutoff.
 
-Automatic cleanup is disabled by default. The default cutoff is 23:00 IST, subject to library approval; explicitly configured cutoffs are retained. Review a dry run using `npm run attendance:cleanup` before enabling an external scheduler. See [cleanup configuration](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
+## Architecture
 
-## Project structure
+```mermaid
+flowchart LR
+    subgraph Browser
+        K[Visitor kiosk]
+        A[Admin panel]
+        D[Developer workspace]
+    end
+    K --> N[Next.js App Router]
+    A --> N
+    D --> N
+    N --> S[Authenticated API routes]
+    S --> T[Attendance and analytics services]
+    T --> M[(MySQL / MariaDB)]
+    S --> R[PDF and XLSX reports]
+    S --> W[Configured workspace]
+    J[Optional external scheduler] --> T
+```
+
+| Layer | Technology |
+| --- | --- |
+| UI | React 19 · TypeScript · Tailwind CSS 4 · Lucide |
+| Full-stack runtime | Next.js App Router · Node.js 22+ |
+| Data | MySQL/MariaDB · Drizzle ORM · mysql2 |
+| Charts and reports | Recharts · ExcelJS · jsPDF |
+| Validation and testing | Zod · Node test runner · ESLint · GitHub Actions |
+
+Each portal uses its own authentication/session boundary. Privileged APIs enforce role-specific authorization, and configuration and database access remain server-side.
+
+### Feature-based project structure
 
 ```text
 library-management/
 ├── src/
-│   ├── app/          # Pages and API routes
-│   ├── features/     # Portal UI and feature logic
-│   └── server/       # Authentication, database and services
-├── public/           # Static assets
-├── scripts/          # Database checks and maintenance
-├── tests/            # Automated regression tests
-├── docs/             # Technical documentation
+│   ├── app/                  # Pages and API routes
+│   ├── features/
+│   │   ├── attendance/       # Kiosk, visitor workflow and credits
+│   │   ├── analytics/        # Admin dashboard, calendar and reports
+│   │   ├── authentication/   # Shared authentication UI and logic
+│   │   └── developer/        # File manager and terminal
+│   └── server/               # Authentication, repositories and DB services
+├── public/                   # University branding and static assets
+├── scripts/                  # Database checks and maintenance
+├── tests/                    # Automated regression tests
+├── docs/                     # Technical documentation
 ├── setup.sh / setup.bat
 ├── start.sh / start.bat
 └── .env.example
@@ -201,25 +292,18 @@ library-management/
 npm run check
 ```
 
-Runs lint, TypeScript checks, automated tests and a production build. GitHub Actions runs the same checks. Automated tests do not replace live database, cross-device network and deployment validation.
+Runs lint, TypeScript checks, automated tests and a production build. The [GitHub Actions workflow](.github/workflows/nextjs-ci.yml) runs the same checks.
+
+The latest analytics export verification recorded 59 passing automated tests and successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
 
 ## Further documentation
 
-- [Admin dashboard and analytics](docs/ADMIN_REDESIGN_LIGHT.md)
+- [Admin analytics](src/features/analytics/README.md)
+- [Analytics export verification](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md)
 - [Faculty registration compatibility](docs/FACULTY_REGISTRATION_COMPATIBILITY.md)
-- [Developer workspace](docs/PHASE_05_DEVELOPER.md)
-- [Attendance cleanup](docs/PHASE_06_ATTENDANCE_CLEANUP.md)
+- [Database mapping and verification](docs/PHASE_02_DATABASE.md)
+- [Developer workspace configuration](docs/PHASE_05_DEVELOPER.md)
 
+## Developer credits
 
-### Admin analytics exports
-
-From **Overview** or **Analytics**, select **Export report**, choose PDF or
-XLSX, review the selected 7/30/90-day period and calendar date, then download.
-PDF provides a branded paginated report; XLSX provides nine analytical
-worksheets. The **Imports & exports** page remains the place for raw
-attendance records and compatible student/faculty directory files.
-Raw attendance exports include visits entering or exiting during the
-selected dates (IST); empty exports contain column headers.
-
-The report endpoints share one read-only data snapshot per requested report.
-See [analytics feature notes](src/features/analytics/README.md).
+Built by **Mohit Kumar**, **Sameer**, **Aryan Gaikwad** and **Kshitij**, under the supervision of **Dr. Vipin Khatri** at Poornima University.
