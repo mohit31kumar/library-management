@@ -15,6 +15,7 @@ import {
   Menu,
   RefreshCw,
   Search,
+  Settings,
   Users,
   X,
 } from "lucide-react";
@@ -22,9 +23,10 @@ import type { DashboardAnalytics, RangeKey } from "./dashboard-model";
 import { AnalyticsMetrics, AnalyticsPanels } from "./admin-analytics-panels";
 import { AdminRecordsTools, type RecordsTab } from "./admin-records-tools";
 import { AnalyticsExportControl } from "./reports/analytics-export-control";
+import { LibrarySettings } from "./library-settings";
 import { panel, secondary } from "./admin-ui";
 
-type Section = "overview" | "analytics" | RecordsTab;
+type Section = "overview" | "analytics" | "settings" | RecordsTab;
 const menus: Array<{
   id: Section;
   name: string;
@@ -61,6 +63,7 @@ const menus: Array<{
     icon: Database,
     description: "Excel operations",
   },
+  { id:"settings", name:"Settings", icon:Settings, description:"Operating hours and cleanup" },
 ];
 async function getReport(
   range: RangeKey,
@@ -176,6 +179,7 @@ export function AdminDashboard() {
     visitors: "People with open attendance sessions.",
     history: "Find attendance records by registration number and role.",
     data: "Manage Excel directories and attendance reports.",
+    settings: "Configure library hours and monitor attendance cleanup.",
   };
   return (
     <div className="admin-console min-h-screen bg-[#f7f8fa] font-sans text-slate-900">
@@ -460,6 +464,7 @@ export function AdminDashboard() {
               />
             )}
             {section === "data" && <AdminRecordsTools view="data" />}
+            {section === "settings" && <LibrarySettings />}
           </main>
         </div>
       </div>
