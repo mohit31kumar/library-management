@@ -13,7 +13,7 @@ const schema = z.object({ mode: z.enum(["dry-run", "apply"]).default("dry-run") 
 /** Dedicated machine-to-machine secret; never accept admin/kiosk/browser cookies. */
 function validCronToken(authorization: string | null): boolean {
   const secret = process.env.ATTENDANCE_CLEANUP_CRON_SECRET;
-  if (!secret || secret.length < 32 || !authorization?.startsWith("Bearer ")) return false;
+  if (!secret || secret.length < 32 || secret.startsWith("replace-") || [process.env.SESSION_SECRET,process.env.ADMIN_SESSION_SECRET,process.env.DEVELOPER_SESSION_SECRET].includes(secret) || !authorization?.startsWith("Bearer ")) return false;
   const presented = authorization.slice("Bearer ".length);
   if (!presented || presented.length > 512) return false;
   const actual = createHash("sha256").update(presented).digest();
@@ -22,7 +22,7 @@ function validCronToken(authorization: string | null): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  if (process.env.ATTENDANCE_CLEANUP_ENABLED !== "true") {
+  if (process.env.ATTENDANCE_CLEANUP_CRON_ENABLED !== "true") {
     return NextResponse.json({ error: "Cleanup job disabled." }, { status: 404, headers });
   }
   if (!validCronToken(request.headers.get("authorization"))) {
@@ -33,8 +33,8 @@ export async function POST(request: NextRequest) {
   try {
     const report = await runAttendanceCleanup(getPool(), {
       mode: input.data.mode,
-      cutoff: process.env.ATTENDANCE_AUTO_EXIT_CUTOFF || undefined,
-      enabled: process.env.ATTENDANCE_CLEANUP_ENABLED === "true",
+      trigger: "manual",
+      enabled: process.env.ATTENDANCE_CLEANUP_CRON_ENABLED === "true",
     });
     return NextResponse.json(report, { headers });
   } catch {

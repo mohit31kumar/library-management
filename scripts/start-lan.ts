@@ -1,7 +1,8 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
+import { startManagedServer } from "./managed-server";
 import { lanHosts, LAN_PORT } from "../src/server/auth/lan-policy";
 
 const root = process.cwd();
@@ -47,16 +48,7 @@ if (hosts.length === 2) console.warn("No private IPv4 address found. Connect to 
 console.log("Allow inbound TCP " + LAN_PORT + " on the private-network firewall if required.");
 console.log("Developer workspace and terminal are disabled in LAN mode. Do not port-forward this service.");
 
-const child = spawn(process.execPath, [nextCli, "start", "--hostname", "0.0.0.0", "--port", String(LAN_PORT)], {
-  cwd: root, env, stdio: "inherit",
-});
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => child.kill(signal));
-}
-child.on("error", error => {
-  console.error("Unable to launch the server:", error.message);
-  process.exitCode = 1;
-});
-child.on("exit", (code, signal) => {
-  process.exitCode = code ?? (signal === "SIGINT" ? 130 : signal === "SIGTERM" ? 143 : 1);
+void startManagedServer(["start","--hostname","0.0.0.0","--port",String(LAN_PORT)],env).catch(()=>{
+  console.error("Could not start the application. Verify the database configuration.");
+  process.exitCode=1;
 });

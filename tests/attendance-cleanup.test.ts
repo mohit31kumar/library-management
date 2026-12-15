@@ -1,143 +1,75 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "mysql2/promise";
-import {
-  CLEANUP_BATCH_SIZE,
-  DEFAULT_AUTO_EXIT_CUTOFF,
-  eligibleForAutomaticExit,
-  makeCleanupClock,
-  parseCleanupCutoff,
-} from "../src/server/attendance/cleanup-policy";
+import { CLEANUP_BATCH_SIZE,eligibleForAutomaticExit,makeCleanupClock } from "../src/server/attendance/cleanup-policy";
 import { runAttendanceCleanup } from "../src/server/attendance/cleanup-engine";
-
-test("cutoff defaults to 23:00 IST and uses Indian local date, not server UTC", () => {
-  assert.equal(DEFAULT_AUTO_EXIT_CUTOFF, "23:00");
-  assert.equal(parseCleanupCutoff("16:30"), "16:30:00");
-  assert.throws(() => parseCleanupCutoff("24:00"));
-  assert.throws(() => parseCleanupCutoff("20:60"));
-  assert.throws(() => parseCleanupCutoff("8:00"));
-  assert.deepEqual(makeCleanupClock(new Date("2026-12-11T17:29:59Z")), {
-    today: "2026-12-11", nowTime: "22:59:59", cutoffTime: "23:00:00", dueToday: false,
-  });
-  assert.equal(makeCleanupClock(new Date("2026-12-11T17:30:00Z")).dueToday, true);
-  assert.equal(makeCleanupClock(new Date("2026-12-11T18:30:00Z")).today, "2026-12-12");
+import { BASELINE_HOURS } from "../src/features/attendance/operating-hours";
+const history=[BASELINE_HOURS,{effectiveDate:"2026-12-11",openingTime:"08:30",closingTime:"21:30"}];
+const now=new Date("2026-12-11T16:05:00Z");
+const item={entryDate:"2026-12-11",entryTime:"09:00:00",exitDate:null,exitTime:null};
+test("startup preserves today's valid visits; closing includes them exactly at cutoff",()=>{
+ const before=makeCleanupClock(new Date("2026-12-11T16:00:00Z"),history);
+ assert.equal(before.dueToday,true);
+ assert.equal(before.targetDate,"2026-12-11");
+ const earlier=makeCleanupClock(new Date("2026-12-11T15:59:59Z"),history);
+ assert.equal(earlier.targetDate,"2026-12-10");
+ assert.equal(eligibleForAutomaticExit(item,earlier,history),false);
+ assert.equal(eligibleForAutomaticExit(item,before,history),true);
 });
-
-test("today's open log is not auto-exited before 23:00 IST", () => {
-  const before = makeCleanupClock(new Date("2026-12-11T17:25:00Z"));
-  const after = makeCleanupClock(new Date("2026-12-11T17:35:00Z"));
-  const item = { entryDate: "2026-12-11", entryTime: "09:12:00", exitDate: null, exitTime: null };
-  assert.equal(eligibleForAutomaticExit(item, before), false);
-  assert.equal(eligibleForAutomaticExit(item, after), true);
+test("historic closing time remains applicable after schedule changes",()=>{
+ const clock=makeCleanupClock(now,history);
+ assert.equal(eligibleForAutomaticExit({...item,entryDate:"2026-12-10",entryTime:"22:45:00"},clock,history),true);
+ assert.equal(eligibleForAutomaticExit({...item,entryTime:"22:45:00"},clock,history),false);
+ for(const partial of [{entryTime:null},{exitDate:"2026-12-11"},{exitTime:"21:30:00"},{entryDate:"2026-12-12"}])assert.equal(eligibleForAutomaticExit({...item,...partial},clock,history),false);
 });
-
-test("past-day open logs are recoverable without closing invalid or already-exited logs", () => {
-  const now = makeCleanupClock(new Date("2026-12-11T09:00:00Z"));
-  const valid = { entryDate: "2026-12-09", entryTime: "12:01:00", exitDate: null, exitTime: null };
-  assert.equal(eligibleForAutomaticExit(valid, now), true);
-  assert.equal(eligibleForAutomaticExit({ ...valid, exitDate: "2026-12-09" }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, exitTime: "23:00:00" }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, entryDate: null }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, entryTime: null }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, entryDate: "2026-12-12" }, now), false);
-  assert.equal(eligibleForAutomaticExit({ ...valid, entryTime: "23:01:00" }, now), false);
-});
-
-type FakeOptions = { initial: number; review?: number; locked?: boolean; updates?: number[]; failUpdate?: boolean };
-function makeFakePool(config: FakeOptions) {
-  const queries: Array<{ sql: string; params?: unknown }> = [];
-  let currentEligible = config.initial;
-  const updates = [...(config.updates || [])];
-  let transactionsStarted = 0;
-  let commits = 0;
-  let rollbacks = 0;
-  let releases = 0;
-  const connection = {
-    async query(sql: string, params?: unknown) {
-      queries.push({ sql, params });
-      if (sql.includes("GET_LOCK(")) return [[{ acquired: config.locked === false ? 0 : 1 }]];
-      if (sql.includes("RELEASE_LOCK(")) return [[{ released: 1 }]];
-      if (sql.startsWith("SELECT COUNT(*) AS total FROM logs WHERE exit_date IS NULL AND")) return [[{ total: currentEligible }]];
-      if (sql.startsWith("SELECT COUNT(*) AS total FROM logs WHERE (exit_date IS NULL")) return [[{ total: config.review || 0 }]];
-      if (sql.startsWith("UPDATE logs")) {
-        if (config.failUpdate) throw new Error("Simulated database failure");
-        const changed = updates.shift() ?? 0;
-        currentEligible = Math.max(0, currentEligible - changed);
-        return [{ affectedRows: changed }];
-      }
-      throw new Error("Unexpected SQL: " + sql);
-    },
-    async beginTransaction() { transactionsStarted++; },
-    async commit() { commits++; },
-    async rollback() { rollbacks++; },
-    release() { releases++; },
-  };
-  const pool = { async getConnection() { return connection; } } as unknown as Pick<Pool, "getConnection">;
-  return { pool, queries, state: () => ({ transactionsStarted, commits, rollbacks, releases, currentEligible }) };
+function fake(initial:number,updates:number[]=[],busy=false,fail=false){
+ const queries:{sql:string;args?:unknown}[]=[];let remaining=initial,commits=0,rollbacks=0,releases=0;
+ const conn={async query(sql:string,args?:unknown){
+   queries.push({sql,args});
+   if(sql.includes("GET_LOCK"))return [[{acquired:busy?0:1}]];
+   if(sql.includes("RELEASE_LOCK"))return [[{released:1}]];
+   if(sql.startsWith("SELECT DATE_FORMAT(effective_date"))return [history];
+   if(sql.startsWith("INSERT INTO library_cleanup_runs"))return [{insertId:1}];
+   if(sql.startsWith("UPDATE library_cleanup_runs"))return [{affectedRows:1}];
+   if(sql.startsWith("SELECT COUNT")&&sql.includes("entry_date <= ?"))return [[{total:remaining}]];
+   if(sql.startsWith("SELECT COUNT"))return [[{total:1}]];
+   if(sql.startsWith("UPDATE logs")){if(fail)throw Error("test failure");const n=updates.shift()??0;remaining-=n;return [{affectedRows:n}];}
+   throw Error("Unexpected SQL");
+ },async beginTransaction(){},async commit(){commits++},async rollback(){rollbacks++},release(){releases++}};
+ return {pool:{async getConnection(){return conn}} as unknown as Pick<Pool,"getConnection">,queries,state:()=>({commits,rollbacks,releases})};
 }
-const now = new Date("2026-12-11T17:35:00Z");
-
-test("dry-run reads counts but never obtains a lock or updates attendance", async () => {
-  const fake = makeFakePool({ initial: 4, review: 2 });
-  const result = await runAttendanceCleanup(fake.pool, { mode: "dry-run", now });
-  assert.equal(result.eligibleBefore, 4);
-  assert.equal(result.eligibleRemaining, 4);
-  assert.equal(result.closed, 0);
-  assert.equal(result.reviewNeeded, 2);
-  assert.ok(fake.queries.every((item) => item.sql.startsWith("SELECT ")));
-  assert.equal(fake.state().transactionsStarted, 0);
-  assert.equal(fake.state().releases, 1);
+test("dry run reads without locks or writes",async()=>{
+ const f=fake(3);const r=await runAttendanceCleanup(f.pool,{mode:"dry-run",now});
+ assert.equal(r.closed,0);assert.equal(r.eligibleRemaining,3);
+ assert.ok(f.queries.every(q=>q.sql.startsWith("SELECT")&&!q.sql.includes("GET_LOCK")));
 });
-
-test("apply requires explicit enablement before acquiring a connection", async () => {
-  const fake = makeFakePool({ initial: 1 });
-  await assert.rejects(() => runAttendanceCleanup(fake.pool, { mode: "apply", now }), /explicitly enabled/);
-  assert.deepEqual(fake.queries, []);
+test("apply requires authorization and handles busy lock",async()=>{
+ const f=fake(1,[],true);
+ await assert.rejects(()=>runAttendanceCleanup(f.pool,{mode:"apply",now}),/authorized/);
+ assert.equal(f.queries.length,0);
+ await assert.rejects(()=>runAttendanceCleanup(f.pool,{mode:"apply",now,enabled:true}),/already running/);
+ assert.equal(f.state().releases,1);
 });
-
-test("apply acquires a MySQL advisory lock and closes bounded rows atomically", async () => {
-  const fake = makeFakePool({ initial: 3, updates: [3] });
-  const result = await runAttendanceCleanup(fake.pool, { mode: "apply", now, enabled: true });
-  assert.equal(result.closed, 3);
-  assert.equal(result.eligibleRemaining, 0);
-  const update = fake.queries.find((x) => x.sql.startsWith("UPDATE "));
-  assert.ok(update);
-  assert.match(update.sql, /SET exit_date = entry_date, exit_time = \?/);
-  assert.match(update.sql, /exit_date IS NULL AND exit_time IS NULL/);
-  assert.match(update.sql, new RegExp("LIMIT " + CLEANUP_BATCH_SIZE));
-  assert.deepEqual(update.params, ["23:00:00", "23:00:00", "2026-12-11", "2026-12-11", "23:05:00", "23:00:00"]);
-  assert.deepEqual(fake.state(), {
-    transactionsStarted: 1, commits: 1, rollbacks: 0, releases: 1, currentEligible: 0,
-  });
+test("startup writes historical closing time and source, with atomic audit",async()=>{
+ const f=fake(3,[3]);const r=await runAttendanceCleanup(f.pool,{mode:"apply",now,enabled:true,trigger:"startup"});
+ assert.equal(r.closed,3);assert.equal(r.eligibleRemaining,0);
+ const update=f.queries.find(q=>q.sql.startsWith("UPDATE logs"))!;
+ assert.match(update.sql,/exit_date=entry_date, exit_time=\(SELECT closing_time FROM library_operating_hours/);
+ assert.deepEqual(update.args,["startup_cleanup","2026-12-11"]);
+ assert.ok(f.queries.some(q=>q.sql.includes("status='completed'")));
+ assert.deepEqual(f.state(),{commits:1,rollbacks:0,releases:1});
 });
-
-test("retry is idempotent when all eligible rows have already been closed", async () => {
-  const fake = makeFakePool({ initial: 0, updates: [0] });
-  const result = await runAttendanceCleanup(fake.pool, { mode: "apply", now, enabled: true });
-  assert.equal(result.closed, 0);
-  assert.equal(result.eligibleRemaining, 0);
-  assert.equal(fake.state().commits, 1);
+test("bounded backlog reports remaining records and can be retried",async()=>{
+ const f=fake(5500,Array(20).fill(CLEANUP_BATCH_SIZE));
+ const r=await runAttendanceCleanup(f.pool,{mode:"apply",now,enabled:true,trigger:"closing"});
+ assert.equal(r.closed,5000);assert.equal(r.eligibleRemaining,500);assert.equal(r.moreBatchesNeeded,true);
+ assert.deepEqual(f.queries.find(q=>q.sql.startsWith("UPDATE logs"))?.args,["closing_cleanup","2026-12-11"]);
+ const empty=fake(0);assert.equal((await runAttendanceCleanup(empty.pool,{mode:"apply",now,enabled:true})).closed,0);
 });
-
-test("locked jobs fail closed; SQL errors rollback and release connection and lock", async () => {
-  const busy = makeFakePool({ initial: 2, locked: false });
-  await assert.rejects(() => runAttendanceCleanup(busy.pool, { mode: "apply", now, enabled: true }), /already running/);
-  assert.equal(busy.state().transactionsStarted, 0);
-  assert.equal(busy.state().releases, 1);
-
-  const failure = makeFakePool({ initial: 2, failUpdate: true });
-  await assert.rejects(() => runAttendanceCleanup(failure.pool, { mode: "apply", now, enabled: true }), /Simulated database failure/);
-  assert.equal(failure.state().commits, 0);
-  assert.equal(failure.state().rollbacks, 1);
-  assert.equal(failure.state().releases, 1);
-  assert.equal(failure.queries.filter((x) => x.sql.includes("RELEASE_LOCK(")).length, 1);
-});
-
-test("batch limit reports leftover candidates instead of deleting or overwriting data", async () => {
-  const fake = makeFakePool({ initial: 5500, updates: Array(20).fill(CLEANUP_BATCH_SIZE) });
-  const result = await runAttendanceCleanup(fake.pool, { mode: "apply", now, enabled: true });
-  assert.equal(result.closed, 5000);
-  assert.equal(result.eligibleRemaining, 500);
-  assert.equal(result.moreBatchesNeeded, true);
-  assert.ok(fake.queries.every((item) => !/\bDELETE\b|\bDROP\b|\bTRUNCATE\b/i.test(item.sql)));
+test("failure rolls back, records failure, releases lock",async()=>{
+ const f=fake(2,[],false,true);
+ await assert.rejects(()=>runAttendanceCleanup(f.pool,{mode:"apply",now,enabled:true}),/test failure/);
+ assert.equal(f.state().rollbacks,1);assert.equal(f.state().commits,0);
+ assert.ok(f.queries.some(q=>q.sql.includes("WHERE id=? AND status='running'")));
+ assert.ok(f.queries.some(q=>q.sql.includes("RELEASE_LOCK")));
 });
