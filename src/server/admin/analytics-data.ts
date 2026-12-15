@@ -15,6 +15,7 @@ type StatsRow = RowDataPacket & {
 type TotalsRow = RowDataPacket & {
   entries: number; visitors: number; completed: number | null; open: number | null;
   avgStayMinutes: number | null; negativeDuration: number | null;
+  manualExits?:number; closingExits?:number; startupExits?:number; administrativeExits?:number;
   longStay: number | null; offHours: number | null; unknownRole: number | null;
 };
 type CountRow = RowDataPacket & { entries: number };
@@ -58,6 +59,11 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       "COUNT(DISTINCT CONCAT(COALESCE(role,'Unknown'),':',full_reg_no)) AS visitors, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL THEN 1 ELSE 0 END),0) AS completed, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NULL AND exit_time IS NULL THEN 1 ELSE 0 END),0) AS open, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'manual' THEN 1 ELSE 0 END),0) AS manualExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'closing_cleanup' THEN 1 ELSE 0 END),0) AS closingExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'startup_cleanup' THEN 1 ELSE 0 END),0) AS startupExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'administrative_correction' THEN 1 ELSE 0 END),0) AS administrativeExits, " +
+
       "AVG(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL " +
       "AND TIMESTAMP(exit_date,exit_time) >= TIMESTAMP(entry_date,entry_time) " +
       "AND TIMESTAMPDIFF(MINUTE,TIMESTAMP(entry_date,entry_time),TIMESTAMP(exit_date,exit_time)) <= 1440 " +
@@ -155,6 +161,7 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       growthPercent: calculateGrowth(Number(totals?.entries ?? 0), Number(previousRows[0]?.entries ?? 0)),
       avgStayMinutes: totals?.avgStayMinutes == null ? null : Math.round(Number(totals.avgStayMinutes)),
       completed: Number(totals?.completed ?? 0),
+      checkoutSources: { manual:Number(totals?.manualExits??0), closing:Number(totals?.closingExits??0), startup:Number(totals?.startupExits??0), administrative:Number(totals?.administrativeExits??0), unknown:Math.max(0,Number(totals?.completed??0)-Number(totals?.manualExits??0)-Number(totals?.closingExits??0)-Number(totals?.startupExits??0)-Number(totals?.administrativeExits??0)) },
       open: Number(totals?.open ?? 0),
       incomplete,
       staleOpen: Number(status?.staleOpen ?? 0),

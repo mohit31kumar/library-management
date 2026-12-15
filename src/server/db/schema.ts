@@ -1,8 +1,8 @@
 import { date, datetime, int, mysqlEnum, mysqlTable, time, varchar } from "drizzle-orm/mysql-core";
 
 /**
- * Read-only mapping of the existing database/lib_main.sql DDL (December 11, 2026).
- * Do not add columns or constraints here without an approved migration.
+ * Mapping of legacy DDL plus the approved additive operating-hours migration.
+ * Apply scripts/migrate-operating-hours.ts before starting the upgraded app.
  *
  * The legacy database mixes latin1 and utf8mb4 table collations. Drizzle
  * models the columns/keys but does not model the original per-table charset
