@@ -17,7 +17,8 @@
     "developer:hash": "tsx scripts/generate-developer-hash.ts",
     "attendance:cleanup": "tsx scripts/run-attendance-cleanup.ts --dry-run",
     "attendance:cleanup:apply": "tsx scripts/run-attendance-cleanup.ts --apply",
-    "start:lan": "node --import tsx scripts/start-lan.ts"
+    "start:lan": "node --import tsx scripts/start-lan.ts",
+    "db:migrate": "node --import tsx scripts/migrate-operating-hours.ts"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getTableColumns, getTableName } from "drizzle-orm";
-import { faculty, legacyPasswords, logs, students } from "../src/server/db/schema";
+import { faculty, legacyPasswords, logs, students, libraryOperatingHours, libraryCleanupRuns } from "../src/server/db/schema";
 import {
   legacySchemaContract,
   verifySchemaMetadata,
@@ -30,8 +30,8 @@ function fixture() {
   return { columns, tables };
 }
 
-test("Drizzle mappings preserve the four existing table names and column sets", () => {
-  const mappings = [students, faculty, logs, legacyPasswords];
+test("Drizzle mappings match the migrated table names and column sets", () => {
+  const mappings = [students, faculty, logs, legacyPasswords, libraryOperatingHours, libraryCleanupRuns];
   for (const mapping of mappings) {
     const name = getTableName(mapping);
     const mapped = Object.values(getTableColumns(mapping)).map((column) => column.name).sort();
