@@ -20,7 +20,8 @@ This is a feature-based React/Next.js implementation, not copied old HTML.
 - No database.password or legacy plaintext password lookup.
 - Developer is a separate role: DEV session cookie is independently signed
   by DEVELOPER_SESSION_SECRET, expires after one hour, HttpOnly,
-  SameSite=Strict, Secure in production.
+  SameSite=Strict, Secure on HTTPS deployments. Trusted HTTP LAN sign-in
+  omits Secure after validating the request origin.
 - Admin/kiosk cookies do not authorize developer endpoints.
 - Login: scrypt salted hash from DEVELOPER_PASSWORD_HASH; max five
   failed attempts per 15 minutes per process. A shared limiter is needed
@@ -47,22 +48,22 @@ This is a feature-based React/Next.js implementation, not copied old HTML.
   mutation could produce time-of-check/time-of-use races. This is not a
   multi-tenant or hostile-host filesystem isolation boundary.
 
-## Terminal design — real shell, locally enabled only
+## Shell terminal
 The Flask version ran arbitrary commands via shell=True on a listening
 0.0.0.0 service and authenticated with a forgeable static cookie. That was
 an unsafe remote-code-execution endpoint.
 
-The Next.js terminal DOES execute real OS commands with a shell (sh on
-Linux, cmd on Windows) and captures stdout/stderr and exit codes. It preserves
-the old single-command execution flow, with history in the browser, but adds
-hard deployment restrictions:
+The terminal executes one command at a time with `sh` on Linux and `cmd` on
+Windows. It captures stdout, stderr, and exit codes. Access requires an
+independent developer session and same-origin requests.
 
-- DEVELOPER_TERMINAL_ENABLED must be true.
-- NODE_ENV=production always blocks command execution.
-- The browser request URL and Origin must both be localhost/loopback.
-- Independent developer session and same-origin checks required.
-- Commands have an 8-second timeout, 4 MiB combined output cap, and 1000-character
-  maximum. Secrets are NOT inherited into the command's environment.
+- For loopback development, set `DEVELOPER_TERMINAL_ENABLED=true` and use a
+  loopback browser URL and Origin.
+- For LAN access, set `DEVELOPER_LAN_TERMINAL_ENABLED=true` and use the
+  HTTPS LAN launcher. Sign in again to obtain a session with terminal access.
+  [LAN terminal setup](LAN_ACCESS.md#developer-terminal-on-the-lan)
+- Web commands have a 100-second timeout, a 100 MiB combined output cap, and a
+  1000-character maximum. The child process gets an explicit set of environment variables.
 - Each command starts in the selected tab's validated workspace directory
   (root by default). Use the explorer folder or return to root. cd does not
   persist between commands, matching the request-per-command behavior.
@@ -77,16 +78,15 @@ hard deployment restrictions:
 IMPORTANT: A shell with cwd inside a workspace is NOT a sandbox. Commands
 can access other files and start subprocesses. The timeout applies to the
 direct shell and is not a containment guarantee for subprocess descendants.
-Only enable on a machine you personally control. Run as an unprivileged
-OS user with minimal filesystem permissions and bind Next.js to loopback:
+Run the service as an unprivileged OS user with minimal filesystem
+permissions. For local development, bind Next.js to loopback:
 
   npm run dev -- --hostname 127.0.0.1
 
-For remote/production terminal access, a separate hardened container or
-VM command broker would be necessary, with stronger resource limits and
-authorization. This phase does NOT provide that.
-
 ## Local setup
+
+For access from another device, see [LAN developer workspace setup](LAN_ACCESS.md#developer-workspace).
+
 1. Prepare an empty developer workspace that is NOT the repository root:
    mkdir -p /home/you/library-workspace
 2. Run npm install and copy .env.example to .env.local.
@@ -99,16 +99,15 @@ authorization. This phase does NOT provide that.
    unset DEVELOPER_PASSWORD_TO_HASH
    Copy the salt:hash output into DEVELOPER_PASSWORD_HASH.
 5. Set DEVELOPER_WORKSPACE_ROOT to the absolute path of the workspace.
-6. For the real terminal *locally only*, set DEVELOPER_TERMINAL_ENABLED=true.
-   Keep it false on deployments, and always start the dev server bound
-   to loopback with the command above.
+6. For the local terminal, set DEVELOPER_TERMINAL_ENABLED=true and start
+   development mode bound to loopback with the command above.
 7. Open http://127.0.0.1:3000/developer/login, login and test safely:
    - browse nested folders and breadcrumbs
    - upload new file, download it, delete file/folder
    - terminal commands such as pwd, ls, git --version (on Linux)
    - invalid password and unauthorized API requests
    - path traversal and symlink attempts
-   - confirm terminal is forbidden in production and with remote Origin
+   - confirm that commands require a valid developer session and matching Origin
 
 ## Verification boundaries
 - Offline tests validate path and terminal execution policy.
@@ -123,6 +122,6 @@ authorization. This phase does NOT provide that.
   branch remain unchanged.
 
 ## Rollback
-Remove or unset DEVELOPER_PANEL_ENABLED to make the new developer UI
-inaccessible immediately; unset DEVELOPER_TERMINAL_ENABLED to disable commands.
+Remove or unset DEVELOPER_PANEL_ENABLED to disable the developer workspace.
+Unset the relevant terminal flag and restart to disable shell commands.
 No DB schema changes were made. Original Flask code remains on main.

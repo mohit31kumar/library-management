@@ -1,0 +1,5 @@
+/setup.bat text eol=crlf
+/start.bat text eol=crlf
+/setup.sh text eol=lf
+/start.sh text eol=lf
+/scripts/linux-node.sh text eol=lf

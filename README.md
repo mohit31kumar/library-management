@@ -126,7 +126,7 @@ The optional developer panel provides a file manager and separately managed comm
 
 Terminal tabs are bounded, one-command-at-a-time histories, not persistent shell or PTY sessions. File operations are constrained to the configured workspace; command execution is **not** a filesystem sandbox.
 
-The developer panel and terminal are disabled by default and by the LAN start scripts. The real shell is for explicitly enabled, trusted loopback development only and is blocked in production. See [developer configuration](docs/PHASE_05_DEVELOPER.md).
+The developer panel is disabled by default. Set `DEVELOPER_PANEL_ENABLED=true` to enable it for local development or on the LAN. The shell has separate opt-ins for loopback development and HTTPS LAN access. [Developer setup](docs/PHASE_05_DEVELOPER.md) · [LAN terminal setup](docs/LAN_ACCESS.md#developer-terminal-on-the-lan)
 
 ## Getting started
 
@@ -154,7 +154,7 @@ chmod +x setup.sh start.sh
 setup.bat
 ```
 
-The setup scripts check Node.js and npm, install Node when needed (nvm on Linux, winget on Windows), create `.env.local` from the example if missing, and run `npm install`. Linux requires curl for automatic Node installation. On Windows, reopen the terminal if the Node installation has not refreshed PATH.
+The setup scripts reuse Node.js 22 or newer and npm when available. Linux uses the project's `.nvmrc` with nvm when needed. Windows can install Node.js LTS through WinGet. Both scripts create `.env.local` on first run and install dependencies, including the tools needed for a production build. Linux needs curl to install nvm. On Windows, reopen Command Prompt if the installer hasn't refreshed PATH.
 
 ### 3. Configure the environment
 
@@ -215,7 +215,7 @@ npm run db:verify
 | --- | --- |
 | `./start.sh` | `start.bat` |
 
-Both launchers run the shared `npm run start:lan` command, build the application and start the production server on `0.0.0.0:3000`. They automatically discover and print eligible private IPv4 addresses. The developer workspace is disabled. No separate configuration is required for each device.
+Both launchers run the shared `npm run start:lan` command, build the application and start the production server on `0.0.0.0:3000`. They automatically discover and print eligible private IPv4 addresses. When LAN TLS files are configured, use the printed HTTPS URLs. [Developer workspace setup](docs/LAN_ACCESS.md#developer-workspace)
 
 ```mermaid
 flowchart LR
@@ -229,16 +229,17 @@ flowchart LR
 - On the host: `http://localhost:3000/`
 - On another device connected to the same network: `http://<host-LAN-IP>:3000/`
 - Admin panel: `http://<host-LAN-IP>:3000/admin`
+- Developer panel, when enabled: `http://<host-LAN-IP>:3000/developer/login`
 
 For example, if the host's address is `192.168.1.100`, other devices open `http://192.168.1.100:3000`. No client-side installation is required. Allow inbound TCP port 3000 on the private-network firewall if necessary.
 
 Use one of the printed URLs directly (including port 3000), not a custom hostname or public tunnel. Each device can sign in independently; browser sessions are scoped to the address used. LAN mode validates the browser Origin against the exact startup host allowlist and ignores `APP_ORIGIN` so localhost and LAN addresses work concurrently. If the host IP changes, restart to refresh the addresses. If the page is unreachable, confirm both devices are on the same LAN and that client isolation/firewall rules do not block TCP 3000.
 
-> **Security:** The start scripts explicitly enable direct HTTP LAN mode and disable the developer panel and terminal. Only verified LAN-origin kiosk/admin login and logout requests use cookies without the Secure flag; HttpOnly and SameSite=Strict remain enabled. HTTP does not encrypt credentials or attendance data. Use only a trusted, isolated network; do not forward port 3000 to the internet. For institutional HTTPS deployment, use the normal production build/start path (not `start:lan`) with `APP_ORIGIN` and suitable access controls, backups and monitoring. Secure cookies remain the production default.
+In HTTP LAN mode, verified kiosk, admin, and developer login and logout requests can set cookies without `Secure`. HTTP traffic is unencrypted, so use that mode on a trusted, isolated network. For institutional deployment behind an HTTPS reverse proxy, use the normal production build and start commands with `APP_ORIGIN`.
 
 ### 5. Optional local maintenance
 
-For a developer-only environment, configure independent credentials and an existing dedicated workspace through [the developer setup guide](docs/PHASE_05_DEVELOPER.md). Bind to `127.0.0.1`, use an unprivileged OS account, and never enable the shell on a LAN-bound or production server.
+For loopback development, configure independent credentials and a dedicated workspace, then bind to `127.0.0.1` and run as an unprivileged OS account. [Developer setup](docs/PHASE_05_DEVELOPER.md)
 
 Automatic checkout runs at the configured closing time and during server startup through the managed launcher. Valid same-day visits are preserved before closing. Historical recoveries use the original applicable schedule, and incomplete records remain flagged for review. No separate scheduler is needed; disable any previously installed jobs. See [cleanup and migration guide](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
 

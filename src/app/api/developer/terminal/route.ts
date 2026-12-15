@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isDeveloper } from "@/server/developer/auth";
 import { sameOrigin } from "@/server/auth/session";
-import { localTerminalAllowed } from "@/server/developer/policy";
+import { developerTerminalMode, localTerminalAllowed } from "@/server/developer/policy";
 import { runLocalCommand } from "@/server/developer/terminal";
 
 export const runtime = "nodejs";
@@ -11,8 +11,9 @@ export async function POST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!isDeveloper(request)) return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 401, headers });
   if (!sameOrigin(request)) return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403, headers });
-  const permitted = localTerminalAllowed({
-    enabled: process.env.DEVELOPER_TERMINAL_ENABLED === "true",
+  const mode = developerTerminalMode();
+  const permitted = mode === "lan" ? request.nextUrl.protocol === "https:" : localTerminalAllowed({
+    enabled: mode === "local",
     nodeEnv: process.env.NODE_ENV,
     hostname: request.nextUrl.hostname,
     origin: request.headers.get("origin"),
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
   });
   if (!permitted) {
     return NextResponse.json({
-      success: false, output: "", error: "Shell terminal is available only when explicitly enabled on a local development host.",
+      success: false, output: "", error: "Enable the terminal for loopback development or HTTPS LAN mode.",
     }, { status: 403, headers });
   }
   const body = inputSchema.safeParse(await request.json().catch(() => null));

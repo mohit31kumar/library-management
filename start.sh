@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-if [ -s "$NVM_DIR/nvm.sh" ]; then source "$NVM_DIR/nvm.sh"; fi
-command -v node >/dev/null && command -v npm >/dev/null && [ -d node_modules ] && [ -f .env.local ] || { echo "Run ./setup.sh and configure .env.local first."; exit 1; }
-# Shared cross-platform launcher builds, then binds the production server to the LAN.
+source scripts/linux-node.sh
+
+if ! library_select_node; then
+  echo "Node.js 22 or newer and a working npm are required. Run ./setup.sh." >&2
+  exit 1
+fi
+if [[ ! -f node_modules/next/dist/bin/next ]] || ! node --import tsx -e 'void 0' >/dev/null 2>&1; then
+  echo "Application dependencies are missing or incomplete. Run ./setup.sh." >&2
+  exit 1
+fi
+if [[ ! -f .env.local || ! -r .env.local ]]; then
+  echo "Run ./setup.sh and configure .env.local before starting the app." >&2
+  exit 1
+fi
+
 exec npm run start:lan

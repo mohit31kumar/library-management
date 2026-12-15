@@ -6,7 +6,11 @@ import { runAttendanceCleanup } from "../src/server/attendance/cleanup-engine";
 import { makeCleanupClock } from "../src/server/attendance/cleanup-policy";
 import { getHoursHistory } from "../src/server/settings/operating-hours";
 import path from "node:path";
-export async function startManagedServer(args:string[],env:NodeJS.ProcessEnv){
+export async function startManagedServer(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  command = [path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next"), ...args],
+) {
   // Load the same environment as Next; explicit launcher overrides take precedence.
   Object.assign(process.env,env);
   loadEnvConfig(process.cwd(),args[0]==="dev");
@@ -33,7 +37,7 @@ export async function startManagedServer(args:string[],env:NodeJS.ProcessEnv){
     console.error("Startup attendance recovery failed. Verify the database, run the approved migration, and restart.");
     process.exitCode=1;return;
   }
-  const child=spawn(process.execPath,[path.join(process.cwd(),"node_modules","next","dist","bin","next"),...args],{stdio:"inherit",env:{...process.env,...env}});
+  const child=spawn(process.execPath,command,{stdio:"inherit",env:{...process.env,...env}});
   async function tick(){
     if(stopped)return;
     let delay=15000;

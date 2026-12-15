@@ -16,21 +16,24 @@ export function lanHosts(addresses: readonly string[]): string[] {
 }
 
 /**
- * LAN mode is for direct HTTP requests only. Match the browser Origin against
- * the actual Host header and the startup interface allowlist, not Next's
- * internal URL (which can be normalized to localhost) or forwarded headers.
+ * Match the browser Origin against the actual Host header, the listener's
+ * protocol and the startup interface allowlist.
  * Never permit a wildcard hostname or an arbitrary private-network address.
  */
-export function matchesLanOrigin(headers: Headers, configuredHosts = ""): boolean {
+export function matchesLanOrigin(headers: Headers, configuredHosts = "", protocol: "http" | "https" = "http"): boolean {
   const host = headers.get("host");
   const origin = headers.get("origin");
   if (!host || !origin) return false;
   return lanHosts(configuredHosts.split(",")).some(
     name => host.toLowerCase() === name + ":" + LAN_PORT &&
-      origin === "http://" + name + ":" + LAN_PORT,
+      origin === `${protocol}://${name}:${LAN_PORT}`,
   );
 }
 
 export function lanModeEnabled(): boolean {
   return process.env.LIBRARY_LAN_MODE === "true";
+}
+
+export function lanHttpsEnabled(): boolean {
+  return lanModeEnabled() && process.env.LIBRARY_LAN_HTTPS === "true";
 }

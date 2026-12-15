@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { sameOrigin } from "@/server/auth/session";
+import { sameOrigin, secureSessionCookie } from "@/server/auth/session";
 import { developerPanelEnabled, DEVELOPER_COOKIE, issueDeveloperSession, verifyDeveloperCredentials } from "@/server/developer/auth";
 import { checkDeveloperLoginLimit, failDeveloperLogin, clearDeveloperLoginLimit } from "@/server/developer/limiter";
 
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const { token, expires } = issueDeveloperSession(input.data.id);
     const response = NextResponse.json({ success: true }, { headers });
     response.cookies.set(DEVELOPER_COOKIE, token, {
-      httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production",
+      httpOnly: true, sameSite: "strict", secure: secureSessionCookie(request),
       path: "/", expires,
     });
     return response;

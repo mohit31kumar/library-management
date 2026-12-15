@@ -1,13 +1,13 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { lanModeEnabled } from "@/server/auth/lan-policy";
+import { developerTerminalMode } from "./policy";
 
 export const DEVELOPER_COOKIE = "library_developer";
 const DURATION_MS = 60 * 60 * 1000;
 
 export function developerPanelEnabled() {
-  return !lanModeEnabled() && process.env.DEVELOPER_PANEL_ENABLED === "true";
+  return process.env.DEVELOPER_PANEL_ENABLED === "true";
 }
 function secret(): string {
   const key = process.env.DEVELOPER_SESSION_SECRET;
@@ -15,7 +15,9 @@ function secret(): string {
   return key;
 }
 function sign(payload: string): string {
-  return createHmac("sha256", secret()).update("library:developer:v1:" + payload).digest("base64url");
+  // Shell access requires a session issued after opting in on the HTTPS listener.
+  const scope = developerTerminalMode() === "lan" ? "library:developer:lan-terminal:v1:" : "library:developer:v1:";
+  return createHmac("sha256", secret()).update(scope + payload).digest("base64url");
 }
 export function issueDeveloperSession(id: string): { token: string; expires: Date } {
   if (!developerPanelEnabled()) throw new Error("Developer panel disabled.");

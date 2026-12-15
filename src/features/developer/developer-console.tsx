@@ -98,7 +98,7 @@ export function DeveloperConsole({
               className={terminalConfigured ? "dev-dot enabled" : "dev-dot"}
             />
             {terminalConfigured
-              ? "Local terminal configured"
+              ? "Terminal enabled"
               : "Terminal disabled"}
           </div>
         </header>
