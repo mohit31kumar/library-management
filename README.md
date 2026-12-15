@@ -63,7 +63,7 @@ flowchart TD
 
 Four-digit legacy and five-digit new faculty registrations coexist without padding or truncation. Faculty identities are matched exactly; student and faculty identities remain separate. Ambiguous matches and conflicting open records are rejected rather than modifying the wrong person's attendance.
 
-Entry hours are **07:00–23:00 IST**. Registered visitors can record their exit outside entry hours.
+Operating hours are configured in **Admin → Settings** (initial baseline 07:00–23:00 IST). Changes take effect the next day. Registered visitors can record their exit outside entry hours if still open.
 
 ### Admin panel
 
@@ -76,6 +76,7 @@ A clean, light dashboard gives librarians access to operational data without clu
 | Live visitors | Current open attendance sessions |
 | Attendance history | Searchable, paginated attendance records with filters |
 | Imports & exports | Student/faculty directory imports/exports and raw attendance workbooks |
+| Settings | Dated operating hours and cleanup execution history |
 
 #### Attendance calendar
 
@@ -196,6 +197,12 @@ Remove-Item Env:LIBRARY_HASH_PASSWORD
 
 Repeat with a different password for each portal and paste the corresponding hashes into the environment file. Keep credentials and secrets out of Git. Use a least-privilege database user with the required SELECT/INSERT/UPDATE permissions on attendance and directory tables, not DDL or access to the legacy password table.
 
+For an existing database, back up the database and stop legacy cleanup schedulers. Apply the additive migration with a scoped DDL-capable migration user (see [upgrade guide](docs/PHASE_06_ATTENDANCE_CLEANUP.md)), then verify the schema:
+
+```bash
+npm run db:migrate
+```
+
 Verify database connectivity and expected schema:
 
 ```bash
@@ -233,7 +240,7 @@ Use one of the printed URLs directly (including port 3000), not a custom hostnam
 
 For a developer-only environment, configure independent credentials and an existing dedicated workspace through [the developer setup guide](docs/PHASE_05_DEVELOPER.md). Bind to `127.0.0.1`, use an unprivileged OS account, and never enable the shell on a LAN-bound or production server.
 
-Automatic checkout is opt-in and disabled by default. Review the library's actual policy and approval before enabling it. The current default cutoff is 23:00 IST; explicitly configured cutoffs and existing installed timers are not changed automatically. Use `npm run attendance:cleanup` for a dry-run review after configuring the job. An approved external scheduler must run after the chosen cutoff.
+Automatic checkout runs at the configured closing time and during server startup through the managed launcher. Valid same-day visits are preserved before closing. Historical recoveries use the original applicable schedule, and incomplete records remain flagged for review. No separate scheduler is needed; disable any previously installed jobs. See [cleanup and migration guide](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
 
 ## Architecture
 
@@ -252,7 +259,7 @@ flowchart LR
     T --> M[(MySQL / MariaDB)]
     S --> R[PDF and XLSX reports]
     S --> W[Configured workspace]
-    J[Optional external scheduler] --> T
+    J[Managed cleanup worker] --> T
 ```
 
 | Layer | Technology |
@@ -294,7 +301,7 @@ npm run check
 
 Runs lint, TypeScript checks, automated tests and a production build. The [GitHub Actions workflow](.github/workflows/nextjs-ci.yml) runs the same checks.
 
-The latest full verification recorded 62 passing automated tests, including LAN authentication regressions. The LAN startup also passed 22 HTTP smoke checks using loopback and simulated private IPv4 Host/Origin pairs. See the [LAN verification report](docs/LAN_ACCESS.md). The earlier analytics export verification included successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
+The LAN verification recorded 62 passing automated tests, including LAN authentication regressions. The LAN startup also passed 22 HTTP smoke checks using loopback and simulated private IPv4 Host/Origin pairs. See the [LAN verification report](docs/LAN_ACCESS.md). The earlier analytics export verification included successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
 
 ## Further documentation
 

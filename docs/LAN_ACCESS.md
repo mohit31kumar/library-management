@@ -1,7 +1,7 @@
 # Local network operation
 
 Run `./start.sh` (Linux), `start.bat` (Windows), or `npm run start:lan`
-after running setup and configuring `.env.local`. The shared launcher
+after running setup, configuring `.env.local`, and applying the [operating-hours migration](PHASE_06_ATTENDANCE_CLEANUP.md). Startup performs attendance recovery before serving the app. The shared launcher
 builds Next.js and starts the production server on `0.0.0.0:3000`.
 
 It discovers private/link-local/shared IPv4 addresses assigned to the host

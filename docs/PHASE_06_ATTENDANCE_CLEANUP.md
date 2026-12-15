@@ -1,130 +1,80 @@
-# Phase 06 — Safe Automatic Exit and Attendance Cleanup
+# Managed operating hours and attendance cleanup
 
-## Why the Flask logic was replaced
+## Upgrade an existing database
 
-Original Students/students.py includes:
-- a BackgroundScheduler cron entry at **22:54 IST**;
-- another BackgroundScheduler cron entry at **16:30 IST**;
-- code comments and log messages claiming 16:30;
-- startup cleanup invoked on **every public Student page load**;
-- a public GET /startup-cleanup route that can trigger a database UPDATE;
-- a broad SQL UPDATE that closes ALL open logs at the current date/time,
-  including valid same-day visitors, and overwrites the historical exit time
-  of old unclosed records.
+1. Back up the sanitized/test database and verify the existing schema.
+2. Stop all app instances and disable old Flask and external cleanup schedules.
+3. Configure DATABASE_URL and, if required, a separate DDL-capable MIGRATION_DATABASE_URL targeting the same database (never commit credentials).
+4. Run `npm run db:migrate` once. This idempotent additive migration creates
+   dated operating hours and job history tables and adds the checkout-source
+   column. Existing attendance timestamps and registration numbers are unchanged.
+5. Run `npm run db:verify`. Restart only after schema verification succeeds.
 
-These behaviors conflict with the existing 07:00–20:00 library hours and
-are unreliable across multiple app workers or sleeping/free-tier instances.
+The baseline uses 07:00–23:00 IST for pre-migration days because exact historic
+hours were not recorded. The operator must review any exceptional historical
+cutoff before running recovery. Historical exit sources remain unknown, rather
+than guessed. No DDL is performed automatically on startup.
 
-## Policy, scheduling and approval
+The normal app account needs SELECT/INSERT/UPDATE on the existing permitted
+attendance/directory tables plus SELECT/INSERT/UPDATE on library_operating_hours
+and library_cleanup_runs. No DDL is needed at runtime. Remove migration credentials
+from the runtime environment. Use table metadata permissions for verification.
 
-**Historical candidate policy:** 20:00 IST attendance cutoff. The current default is 23:00 IST to match the updated entry hours; explicitly configured cutoffs must be reviewed before enabling cleanup. Suggested invocation
-**23:05 IST daily** by a dedicated scheduler external to Next.js.
-The candidate is derived from the Student portal's 7 AM–8 PM entry hours.
-The two legacy cutoffs are ambiguous. Confirm this cutoff with the library
-operator before setting ATTENDANCE_CLEANUP_ENABLED=true.
+## Current workflow
 
-**Disabled by default.** No cron, background process, startup hook, or
-database cleanup is triggered by installing/deploying this code.
-The Student UI and its entry/exit handlers remain untouched.
+- Admin > Settings displays current hours, the next scheduled hours and job history.
+- Same-day schedules require opening before closing (HH:mm). Changes take effect
+  the next IST day; the current and historic schedules cannot be altered there.
+- Supported startup commands (npm run dev, npm start, npm run start:lan,
+  start.sh/start.bat) supervise a separate cleanup loop. Direct Next CLI commands
+  bypass the supervisor and are not supported for operating the library.
+- Startup drains eligible prior-day entries and today's overdue entries before
+  launching Next. Valid same-day visits before closing remain open. If migration,
+  database connectivity or repeated recovery attempts fail, the app does not start.
+- The worker checks persisted completion for the latest due closing date and
+  wakes at closing or at most every 15 seconds. It catches up when the host wakes
+  after a missed closing. On transient failure it retries.
+- MySQL advisory locking, transactions and conditional updates prevent
+  duplicate checkout. Each transaction handles up to 5,000 eligible records;
+  the worker drains further batches. Invalid/incomplete or after-cutoff records
+  remain for review. Cleanup does not delete attendance.
+- Historical checkout is recorded on the original entry date at that date's
+  configured closing time. Unknown-source historical records remain unknown.
+- Observed manual checkout uses source manual. Automatic recovery uses
+  startup_cleanup or closing_cleanup (manual batch cleanup also records the
+  assumed closing time as closing_cleanup). No administrative correction UI
+  is included; the source is reserved for a future approved correction workflow.
+- Job history records aggregate counts and status. An interrupted running
+  audit is marked failed when the next worker acquires the lock.
+- History, raw attendance XLSX, analytics and PDF/XLSX outcomes include
+  checkout-source information. Recorded durations can include inferred exits.
 
-Use a reliable always-on scheduler. A sleeping free-tier web instance
-cannot guarantee an exact execution time. Options include a dedicated
-always-on VM systemd timer, an internal job runner, or an external platform
-scheduler that invokes the authenticated endpoint. Only one job should be
-configured per database and environment.
+## Maintenance and security
 
-## What the job does
+No external scheduler is required. Remove old timers, cron jobs and Flask
+schedulers explicitly on the deployment machine; repository changes do not
+disable installed jobs. The CLI dry-run remains available via
+`npm run attendance:cleanup`; explicit manual application requires
+ATTENDANCE_CLEANUP_MANUAL_ENABLED=true and `npm run attendance:cleanup:apply`.
+The optional machine endpoint is disabled unless
+ATTENDANCE_CLEANUP_CRON_ENABLED=true; requires an independent random bearer
+secret. Neither flag controls the new managed startup/closing worker.
 
-- Uses the explicit Asia/Kolkata clock even if Node.js/DB hosts run in UTC.
-- Eligible log: exit_date IS NULL AND exit_time IS NULL, valid entry_date
-  and entry_time, and entry_time <= the configured HH:mm cutoff.
-- Previous-day eligible logs may be repaired on any later job invocation;
-  today’s eligible logs are only closed at or after the cutoff.
-- Auto exit_date is the ORIGINAL entry_date and exit_time is the cutoff.
-  This avoids converting yesterday’s open log into a multi-day visit.
-  This timestamp is an administrative assumption, not an observed checkout.
-  The unchanged schema has no exit_reason flag, so this distinction cannot
-  be stored per row without a separately approved DB change.
-- Inconsistent logs (missing entry time/date, exit fields disagree, future
-  entry dates, or entry time after cutoff) remain unchanged and are counted.
-- The MySQL advisory lock GET_LOCK prevents overlapping jobs on a shared
-  MySQL server. Each invocation processes up to 20 x 250 = 5,000 rows
-  in one transaction with conditional UPDATEs and rollback on error.
-- Repeating an already successful job leaves closed rows unchanged.
-- Outputs **counts only**, not visitor names or registration numbers.
-  Results include eligibleBefore, closed, remaining, reviewNeeded.
-- More than 5,000 eligible rows? moreBatchesNeeded reports true, and a
-  subsequent job can safely continue. Investigate unexpected backlog.
+## Verification
 
-## CLI (preferred for self-hosted environments)
+`npm run check` passed: 63 automated tests, TypeScript, production build,
+and zero lint errors (13 existing warnings). Tests exercise next-day settings
+authorization and date guard, historic schedule selection, startup preservation,
+lock contention, atomic audit and rollback, bounded backlog, and report exports.
 
-1. Prepare a sanitized test MySQL/MariaDB DB with a scoped account that
-   can SELECT and UPDATE logs but has no DDL or access to legacy passwords.
-2. npm install
-3. Copy .env.example to .env.local and set a SAFE DATABASE_URL.
-4. Use the default dry run first:
-   npm run attendance:cleanup
-5. Review counts and reconcile inconsistent attendance records.
-6. Once the actual cutoff is confirmed, set
-   ATTENDANCE_AUTO_EXIT_CUTOFF=23:00 (or the approved HH:mm),
-   ATTENDANCE_CLEANUP_ENABLED=true.
-7. Run one controlled test on a SANITIZED database:
-   npm run attendance:cleanup:apply
-8. Independently test a second invocation (closed=0) and a run before
-   cutoff (today's visitors remain open).
+A production-server smoke test used a synthetic mysql2 pool (no real records or
+database credentials): startup closed one eligible fake record before the health
+endpoint became available; kiosk page and admin login worked; unauthorized
+settings access and invalid schedule changes were rejected; authenticated
+settings returned the fake configuration; the external cron endpoint remained
+disabled by default.
 
-To arrange a local daily job on an always-on Linux machine, use your
-system's cron/systemd facility configured with Asia/Kolkata timezone and
-a time **after** the approved cutoff. Example cron entries, provided for
-manual review (NOT installed by this phase):
-
-   CRON_TZ=Asia/Kolkata
-   5 20 * * * cd /srv/library-management && /usr/bin/npm run attendance:cleanup:apply
-
-The execution account must have access to .env.local and a live database.
-Do not schedule both CLI and HTTP triggers for the same DB unnecessarily.
-Use durable scheduler logs/monitoring to alert on nonzero exits.
-
-## HTTP job endpoint (for a separate scheduler)
-
-POST /api/internal/attendance-cleanup
-Authorization: Bearer <ATTENDANCE_CLEANUP_CRON_SECRET>
-Content-Type: application/json
-
-    {"mode":"dry-run"}
-    {"mode":"apply"}
-
-Only accessible when ATTENDANCE_CLEANUP_ENABLED=true; secret must have
-at least 32 characters and must not equal the app/admin/developer secrets.
-Unconfigured/disabled endpoint returns 404; wrong secret returns 401.
-No cookie, user or admin login can authorize it. GET has no mutating route.
-Response is no-store and contains aggregate counts. No credentials or
-database exceptions are returned. If using a cloud scheduler, use HTTPS
-and its secret manager. Avoid storing a bearer token in public CI.
-
-## Tests and verification gates
-
-CI runs pure cutoff/time tests, fake DB dry-run and apply tests,
-idempotence, advisory-lock exclusion, transaction rollback and the batch
-cap. CI also continues running original Student UI byte-comparison tests,
-admin tests, lint, TypeScript and production build.
-
-Not done in CI:
-- real database transactions or GET_LOCK on MySQL/MariaDB;
-- proof of actual scheduler delivery, missed-run retry or monitoring;
-- field policy approval of 23:00 cutoff;
-- production DB updates or migration;
-- live portal/cron concurrency and browser checks.
-
-Before activation test with a SANITIZED DB, check transactions against
-the actual schema, create rollback backups, and obtain explicit approval
-for the cutoff and scheduler configuration. Do NOT run the legacy Flask
-auto-exit scheduler at the same time as the Next.js scheduler.
-
-## Reversibility
-
-Set ATTENDANCE_CLEANUP_ENABLED=false and disable the external scheduler.
-Existing Next.js public Student page and admin UI are unchanged.
-The main branch, Flask code and SQL schema are unchanged.
-Auto-exits that are already committed require a reviewed database rollback;
-disabling the job does not undo previously written exit timestamps.
+Actual MySQL/MariaDB migration, correlated UPDATE syntax/locking on the target
+database, scheduler delivery on the long-running host, physical LAN clients,
+Windows execution and browser-interaction acceptance still require deployment
+testing. No real migration, cleanup or operating-hours change was executed.
