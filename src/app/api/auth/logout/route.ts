@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated, KIOSK_COOKIE, sameOrigin } from "@/server/auth/session";
+import { isAuthenticated, KIOSK_COOKIE, sameOrigin, secureSessionCookie } from "@/server/auth/session";
 
 export const runtime = "nodejs";
 export function POST(request: NextRequest) {
@@ -8,7 +8,7 @@ export function POST(request: NextRequest) {
   }
   const response = NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.set(KIOSK_COOKIE, "", {
-    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    httpOnly: true, secure: secureSessionCookie(request),
     sameSite: "strict", path: "/", maxAge: 0,
   });
   return response;

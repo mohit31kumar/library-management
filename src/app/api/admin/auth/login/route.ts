@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { adminLoginAllowed, adminLoginFailed, adminLoginReset } from "@/server/auth/admin-login-limit";
 import { ADMIN_COOKIE, issueAdminSession, verifyAdminCredentials } from "@/server/auth/admin-session";
-import { sameOrigin } from "@/server/auth/session";
+import { sameOrigin, secureSessionCookie } from "@/server/auth/session";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store" };
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     adminLoginReset();
     const { token, expires } = issueAdminSession(body.data.id);
     const response = NextResponse.json({ success: true }, { headers });
-    response.cookies.set(ADMIN_COOKIE, token, { path: "/", httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", expires });
+    response.cookies.set(ADMIN_COOKIE, token, { path: "/", httpOnly: true, secure: secureSessionCookie(request), sameSite: "strict", expires });
     return response;
   } catch {
     return NextResponse.json({ error: "Admin authentication is not configured." }, { status: 503, headers });

@@ -1,5 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
+import { lanModeEnabled } from "@/server/auth/lan-policy";
 import { getWorkspaceDirectory } from "./workspace";
 
 const MAX_OUTPUT_MIB = 100;
@@ -15,7 +16,7 @@ const MAX_COMMAND = 10000;
  * only, never for a public or multi-tenant server.
  */
 export async function runLocalCommand(command: string, directory = "") {
-  if (process.env.DEVELOPER_TERMINAL_ENABLED !== "true" || process.env.NODE_ENV === "production") {
+  if (lanModeEnabled() || process.env.DEVELOPER_TERMINAL_ENABLED !== "true" || process.env.NODE_ENV === "production") {
     throw new Error("Local terminal disabled.");
   }
   if (!command.trim()) return { success: true, output: "", error: "", return_code: 0 };

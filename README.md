@@ -166,7 +166,7 @@ Edit `.env.local` using [the environment template](.env.example).
 | `KIOSK_LOGIN_ID`, `KIOSK_PASSWORD_HASH` | Library desk credentials |
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD_HASH` | Independent admin credentials |
 | `SESSION_SECRET`, `ADMIN_SESSION_SECRET` | Separate random signing secrets (at least 32 characters each) |
-| `APP_ORIGIN` | Exact browser origin, when required for LAN/proxy access |
+| `APP_ORIGIN` | Exact browser origin for normal HTTPS/reverse-proxy deployments (not needed in LAN mode) |
 
 Generate each signing secret independently:
 
@@ -208,7 +208,7 @@ npm run db:verify
 | --- | --- |
 | `./start.sh` | `start.bat` |
 
-Both launchers start the Next.js development server on all interfaces at port 3000 and print the host's available LAN IPv4 addresses.
+Both launchers run the shared `npm run start:lan` command, build the application and start the production server on `0.0.0.0:3000`. They automatically discover and print eligible private IPv4 addresses. The developer workspace is disabled. No separate configuration is required for each device.
 
 ```mermaid
 flowchart LR
@@ -225,9 +225,9 @@ flowchart LR
 
 For example, if the host's address is `192.168.1.100`, other devices open `http://192.168.1.100:3000`. No client-side installation is required. Allow inbound TCP port 3000 on the private-network firewall if necessary.
 
-If login returns HTTP 403, set `APP_ORIGIN` to the exact browser origin being used (including port) and restart. Use that origin consistently across browsers.
+Use one of the printed URLs directly (including port 3000), not a custom hostname or public tunnel. Each device can sign in independently; browser sessions are scoped to the address used. LAN mode validates the browser Origin against the exact startup host allowlist and ignores `APP_ORIGIN` so localhost and LAN addresses work concurrently. If the host IP changes, restart to refresh the addresses. If the page is unreachable, confirm both devices are on the same LAN and that client isolation/firewall rules do not block TCP 3000.
 
-> **Security:** The start scripts use development mode for HTTP cookie compatibility and explicitly disable the developer panel and terminal. HTTP does not encrypt credentials. Use only a trusted, isolated test LAN; do not forward port 3000 to the internet. For institutional use, configure HTTPS, production build/start, suitable access controls, backups and monitoring.
+> **Security:** The start scripts explicitly enable direct HTTP LAN mode and disable the developer panel and terminal. Only verified LAN-origin kiosk/admin login and logout requests use cookies without the Secure flag; HttpOnly and SameSite=Strict remain enabled. HTTP does not encrypt credentials or attendance data. Use only a trusted, isolated network; do not forward port 3000 to the internet. For institutional HTTPS deployment, use the normal production build/start path (not `start:lan`) with `APP_ORIGIN` and suitable access controls, backups and monitoring. Secure cookies remain the production default.
 
 ### 5. Optional local maintenance
 
@@ -294,10 +294,11 @@ npm run check
 
 Runs lint, TypeScript checks, automated tests and a production build. The [GitHub Actions workflow](.github/workflows/nextjs-ci.yml) runs the same checks.
 
-The latest analytics export verification recorded 59 passing automated tests and successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
+The latest full verification recorded 62 passing automated tests, including LAN authentication regressions. The LAN startup also passed 22 HTTP smoke checks using loopback and simulated private IPv4 Host/Origin pairs. See the [LAN verification report](docs/LAN_ACCESS.md). The earlier analytics export verification included successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
 
 ## Further documentation
 
+- [LAN access and verification](docs/LAN_ACCESS.md)
 - [Admin analytics](src/features/analytics/README.md)
 - [Analytics export verification](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md)
 - [Faculty registration compatibility](docs/FACULTY_REGISTRATION_COMPATIBILITY.md)

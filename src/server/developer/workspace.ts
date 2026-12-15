@@ -2,13 +2,14 @@ import "server-only";
 import path from "node:path";
 import { lstat, readdir, realpath, rm, writeFile, readFile, mkdir, rename } from "node:fs/promises";
 import { constants } from "node:fs";
+import { developerPanelEnabled } from "./auth";
 import { isWithinRoot, relativeWorkspacePath, safeFileName } from "./policy";
 
 const MAX_UPLOAD = 100 * 1024 * 1024 * 1024;
 const MAX_DOWNLOAD = 100 * 1024 * 1024 * 1024;
 
 export function developerWorkspaceSetting(): string {
-  if (process.env.DEVELOPER_PANEL_ENABLED !== "true") throw new Error("Developer panel is disabled.");
+  if (!developerPanelEnabled()) throw new Error("Developer panel is disabled.");
   const configured = process.env.DEVELOPER_WORKSPACE_ROOT;
   if (!configured || !path.isAbsolute(configured)) throw new Error("DEVELOPER_WORKSPACE_ROOT must be an existing absolute directory.");
   const root = path.resolve(configured);
