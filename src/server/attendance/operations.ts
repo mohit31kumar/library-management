@@ -1,7 +1,9 @@
 import "server-only";
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
-import { indiaClock, isEntryAllowed, formatPeakHour, LIBRARY_OPEN_TIME, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
+import { indiaClock, formatPeakHour } from "@/features/attendance/time";
+import { entryAllowedAt } from "@/features/attendance/operating-hours";
+import { getOperatingHours } from "@/server/settings/operating-hours";
 import { isFacultyRegistration, type VisitorIdentity, type VisitorRole } from "@/features/attendance/validation";
 
 type UserRow = RowDataPacket & {
@@ -82,16 +84,17 @@ export async function checkVisitor(visitor: VisitorIdentity, getClock = indiaClo
     const name = user.name ?? "Visitor";
     if (open.length === 1) {
       const [updated] = await connection.execute<ResultSetHeader>(
-        "UPDATE logs SET exit_date = ?, exit_time = ? WHERE id = ? AND full_reg_no = ? AND role = ? AND exit_date IS NULL",
+        "UPDATE logs SET exit_date = ?, exit_time = ?, exit_source = 'manual' WHERE id = ? AND full_reg_no = ? AND role = ? AND exit_date IS NULL",
         [clock.date, clock.time, open[0].id, fullRegNo, visitor.role],
       );
       if (updated.affectedRows !== 1) throw new Error("Attendance update conflict");
       await connection.commit();
       return { success: true, action: "exit", message: "Goodbye! " + name + " exited the library." };
     }
-    if (!isEntryAllowed(clock.hour)) {
+    const hours = await getOperatingHours(connection, clock.date);
+    if (!entryAllowedAt(clock.time, hours)) {
       await connection.rollback();
-      return { success: false, error: "Library closed. Hours: " + LIBRARY_OPEN_TIME + "–" + LIBRARY_CLOSE_TIME + " IST" };
+      return { success: false, error: "Library closed. Hours: " + hours.openingTime + "–" + hours.closingTime + " IST" };
     }
     await connection.execute<ResultSetHeader>(
       "INSERT INTO logs (full_reg_no, name, branch, year, email, entry_date, entry_time, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

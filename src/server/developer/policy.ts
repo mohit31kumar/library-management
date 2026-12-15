@@ -1,5 +1,6 @@
 /** Pure safety rules for developer workspace operations (unit-testable). */
 import path from "node:path";
+import { lanHttpsEnabled, lanModeEnabled } from "../auth/lan-policy";
 
 export function relativeWorkspacePath(input: string): string[] {
   if (input.length > 1024 || input.includes("\0")) throw new Error("Invalid path.");
@@ -23,7 +24,14 @@ export function safeFileName(name: string): string {
   return name;
 }
 
-/** Only a developer host with localhost origin may offer full shell execution. */
+export function developerTerminalMode(): "local" | "lan" | null {
+  if (lanModeEnabled()) {
+    return lanHttpsEnabled() && process.env.DEVELOPER_LAN_TERMINAL_ENABLED === "true" ? "lan" : null;
+  }
+  return process.env.DEVELOPER_TERMINAL_ENABLED === "true" && process.env.NODE_ENV !== "production" ? "local" : null;
+}
+
+/** Check the request URL and Origin for the loopback development terminal. */
 export function localTerminalAllowed(settings: {
   enabled: boolean; nodeEnv: string | undefined; hostname: string;
   origin: string | null; expectedOrigin: string;

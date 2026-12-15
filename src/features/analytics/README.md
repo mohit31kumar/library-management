@@ -20,9 +20,7 @@ the analytics date range. Both formats use the same report data model.
   Empty exports contain headers (no fabricated rows).
 - All API routes require an admin session. Reports are uncached. The
   20,000-row and 366-inclusive-day limits remain for raw exports.
-- Entry hours are 07:00–23:00 IST; the default opt-in cleanup cutoff is 23:00.
-  Existing explicit cutoff settings and installed schedulers must be reviewed
-  separately before enabling or changing cleanup.
+- Entry hours are configured per effective date in Admin Settings. Closing and startup cleanup use the managed launcher; reports distinguish checkout sources.
 
 Validation: `npm run check` runs the automated report model, PDF/XLSX
 round-trip, route permission, error, date-boundary and attendance tests.

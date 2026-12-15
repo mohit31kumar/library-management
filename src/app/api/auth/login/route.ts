@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { canAttemptLogin, markFailedLogin, resetLoginAttempts } from "@/server/auth/rate-limit";
-import { createSession, KIOSK_COOKIE, sameOrigin, verifyKioskCredentials } from "@/server/auth/session";
+import { createSession, KIOSK_COOKIE, sameOrigin, secureSessionCookie, verifyKioskCredentials } from "@/server/auth/session";
 
 export const runtime = "nodejs";
 const inputSchema = z.object({
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const { token, expiresAt } = createSession(input.data.id.trim());
     const response = NextResponse.json({ success: true }, { headers });
     response.cookies.set(KIOSK_COOKIE, token, {
-      httpOnly: true, secure: process.env.NODE_ENV === "production",
+      httpOnly: true, secure: secureSessionCookie(request),
       sameSite: "strict", path: "/", expires: expiresAt,
     });
     return response;

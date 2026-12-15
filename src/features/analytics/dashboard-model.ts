@@ -34,6 +34,7 @@ export type DashboardAnalytics = {
     entries: number; previousEntries: number; growthPercent: number | null;
     avgStayMinutes: number | null; incomplete: number; staleOpen: number;
     completed: number; open: number;
+    checkoutSources?: { manual:number; closing:number; startup:number; administrative:number; unknown:number };
   };
   daily: DailyRow[];
   byRole: Array<{ day: string; Student: number; Faculty: number; Unspecified: number }>;

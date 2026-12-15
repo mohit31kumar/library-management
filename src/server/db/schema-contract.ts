@@ -3,7 +3,7 @@
  * Never put INSERT rows or real person data in tests or fixtures.
  */
 export type ExpectedColumn = {
-  type: "int" | "varchar" | "date" | "time" | "enum";
+  type: "int" | "varchar" | "date" | "time" | "datetime" | "enum";
   length?: number;
   nullable?: boolean;
   primary?: boolean;
@@ -47,8 +47,19 @@ export const legacySchemaContract: Record<string, ExpectedTable> = {
       exit_date: { type: "date", nullable: true },
       exit_time: { type: "time", nullable: true },
       role: { type: "enum", nullable: true, enumDefinition: "enum('Student','Faculty')" },
+      exit_source: { type:"enum", enumDefinition:"enum('unknown','manual','closing_cleanup','startup_cleanup','administrative_correction')" },
     },
   },
+  library_operating_hours: { collation:"utf8mb4_general_ci", columns: {
+    effective_date: { type:"date", primary:true }, opening_time:{type:"time"}, closing_time:{type:"time"},
+  }},
+  library_cleanup_runs: { collation:"utf8mb4_general_ci", columns:{
+    id:{type:"int",primary:true,autoIncrement:true},
+    trigger_type:{type:"enum",enumDefinition:"enum('startup','closing','manual')"},
+    target_date:{type:"date"}, started_at:{type:"datetime"}, finished_at:{type:"datetime",nullable:true},
+    status:{type:"enum",enumDefinition:"enum('running','completed','failed')"},
+    eligible_before:{type:"int"}, closed:{type:"int"}, eligible_remaining:{type:"int"}, review_needed:{type:"int"},
+  }},
   password: {
     collation: "latin1_swedish_ci",
     columns: {

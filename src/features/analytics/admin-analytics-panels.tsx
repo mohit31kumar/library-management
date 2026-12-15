@@ -587,6 +587,10 @@ function Flow({ report }: Props) {
           </div>
         ))}
       </div>
+      {m.checkoutSources && <div className="mt-4 border-t border-slate-200 pt-3 text-xs text-slate-600">
+        <div className="mb-2 font-semibold text-slate-800">Completed visits by checkout source</div>
+        {([["Manual",m.checkoutSources.manual],["Closing cleanup",m.checkoutSources.closing],["Startup recovery",m.checkoutSources.startup],["Administrative correction",m.checkoutSources.administrative],["Unknown",m.checkoutSources.unknown]] as const).map(([name,count])=><div key={name} className="flex justify-between py-1"><span>{name}</span><strong className="tabular-nums">{fmt(count)}</strong></div>)}
+      </div>}
     </section>
   );
 }

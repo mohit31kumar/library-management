@@ -41,7 +41,7 @@ async function main() {
       for (const problem of problems) console.error(" - " + problem);
       process.exitCode = 1;
     } else {
-      console.log("PASS: connected, all four existing tables matched the expected schema.");
+      console.log("PASS: connected, all six application tables matched the expected schema.");
       console.log("No data rows were read and no database changes were made.");
     }
   } finally {

@@ -131,7 +131,7 @@ export function TerminalConsole({
       result = await response.json();
       if (!response.ok && !result.error) result.error = "Command rejected.";
     } catch {
-      result = { success: false, error: "Unable to contact local terminal." };
+      result = { success: false, error: "Unable to reach the terminal." };
     }
     patch(tabId, (tab) => ({
       ...tab,
@@ -354,7 +354,7 @@ export function TerminalConsole({
           <span aria-hidden="true">$</span>
           <input
             ref={input}
-            aria-label="Local shell command"
+            aria-label="Shell command"
             value={active.input}
             onChange={(e) =>
               patch(active.id, (t) => ({

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
+import { lanHttpsEnabled, lanModeEnabled, matchesLanOrigin } from "./lan-policy";
 import { endOfIndiaDay } from "@/features/attendance/time";
 
 export const KIOSK_COOKIE = "library_kiosk";
@@ -64,8 +65,17 @@ export function verifyKioskCredentials(id: string, password: string): boolean {
 }
 
 export function sameOrigin(request: NextRequest): boolean {
+  if (lanModeEnabled()) {
+    return matchesLanOrigin(request.headers, process.env.LIBRARY_LAN_HOSTS, lanHttpsEnabled() ? "https" : "http");
+  }
   const origin = request.headers.get("origin");
   const configuredOrigin = process.env.APP_ORIGIN;
   const expected = configuredOrigin || new URL(request.url).origin;
   return origin === expected;
+}
+
+/** Only an authorized direct HTTP LAN origin may use a non-Secure production cookie. */
+export function secureSessionCookie(request: NextRequest): boolean {
+  return process.env.NODE_ENV === "production" &&
+    !(lanModeEnabled() && !lanHttpsEnabled() && matchesLanOrigin(request.headers, process.env.LIBRARY_LAN_HOSTS));
 }

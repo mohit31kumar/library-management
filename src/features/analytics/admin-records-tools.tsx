@@ -8,7 +8,7 @@ import type { HistoryRole } from "@/server/admin/history-query";
 import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, FileSpreadsheet, Search, Users } from "lucide-react";
 
 type Visitor = { full_reg_no: string; name: string | null; role: string | null; branch: string | null; year: string | null; entry_time: string | null };
-type History = { id: number; full_reg_no: string; name: string | null; role: string | null; entry_date: string | null; entry_time: string | null; exit_date: string | null; exit_time: string | null };
+type History = { id: number; full_reg_no: string; name: string | null; role: string | null; entry_date: string | null; entry_time: string | null; exit_date: string | null; exit_time: string | null; exit_source?:string };
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 type Kind = "students" | "faculty";
 export type RecordsTab = "visitors" | "history" | "data";
@@ -124,7 +124,7 @@ export function AdminRecordsTools({view,query}:{view:RecordsTab;query?:string}) 
         <select className={control+" !w-auto"} aria-label="Visitor role" value={historyRole} onChange={e=>setHistoryRole(e.target.value as HistoryRole)}><option value="All">All roles</option><option value="Student">Student</option><option value="Faculty">Faculty</option></select>
         <button className={button} type="submit">Search history</button>
       </form>
-      <Table columns={["Registration","Name","Role","Entry date","Entry time","Exit date","Exit time"]} rows={(historyLoading?[]:history.items).map(v=>({key:String(v.id),values:[v.full_reg_no,v.name,v.role,v.entry_date,v.entry_time,v.exit_date,v.exit_time]}))} empty={historyLoading?"Loading attendance records…":error?"Unable to retrieve records":historyQuery.code?"No matching attendance records":"Enter a registration code to search"}/>
+      <Table columns={["Registration","Name","Role","Entry date","Entry time","Exit date","Exit time","Checkout source"]} rows={(historyLoading?[]:history.items).map(v=>({key:String(v.id),values:[v.full_reg_no,v.name,v.role,v.entry_date,v.entry_time,v.exit_date,v.exit_time,v.exit_date?(v.exit_source??"unknown").replaceAll("_"," "):null]}))} empty={historyLoading?"Loading attendance records…":error?"Unable to retrieve records":historyQuery.code?"No matching attendance records":"Enter a registration code to search"}/>
       <Pager page={historyPage} setPage={v=>{setHistoryLoading(true);setHistoryPage(v);}} total={history.total}/>
     </section>}
     {view==="data"&&<div className="grid gap-5 xl:grid-cols-2">

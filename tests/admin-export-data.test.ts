@@ -40,7 +40,8 @@ test("analytics report reads both date scopes in one repeatable, read-only trans
       assert.equal(report.selectedDay.exits,2);
       assert.equal(report.analytics.daily.at(-2).exits,2);
       const off=calls.find(x=>x[0].includes("AS offHours"));
-      assert.deepEqual(off[1],["07:00:00","23:00:00","2026-12-07","2026-12-13"]);
+      assert.ok(off[0].includes("library_operating_hours"));
+      assert.deepEqual(off[1],["2026-12-07","2026-12-13"]);
       fail=true;calls=[];
       await assert.rejects(getAnalyticsReport({range:"7d",calendarDate:"2026-12-12"},now),/test failure/);
       assert.deepEqual(calls.slice(-2).map(x=>x[0]),["rollback","release"]);

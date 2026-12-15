@@ -1,3 +1,4 @@
+import { BASELINE_HOURS } from "./operating-hours";
 /** Operating hours and date boundaries are based on Asia/Kolkata, not server UTC. */
 export type LocalClock = { date: string; time: string; hour: number; isoDay: string };
 export function indiaClock(now: Date = new Date()): LocalClock {
@@ -12,10 +13,10 @@ export function indiaClock(now: Date = new Date()): LocalClock {
   const time = get("hour") + ":" + get("minute") + ":" + get("second");
   return { date, time, hour: Number(get("hour")), isoDay: date };
 }
-export const LIBRARY_OPEN_HOUR = 7;
-export const LIBRARY_CLOSE_HOUR = 23;
-export const LIBRARY_OPEN_TIME = "07:00";
-export const LIBRARY_CLOSE_TIME = "23:00";
+export const LIBRARY_OPEN_HOUR = Number(BASELINE_HOURS.openingTime.slice(0,2));
+export const LIBRARY_CLOSE_HOUR = Number(BASELINE_HOURS.closingTime.slice(0,2));
+export const LIBRARY_OPEN_TIME = BASELINE_HOURS.openingTime;
+export const LIBRARY_CLOSE_TIME = BASELINE_HOURS.closingTime;
 export function isEntryAllowed(hour: number): boolean {
   return hour >= LIBRARY_OPEN_HOUR && hour < LIBRARY_CLOSE_HOUR;
 }

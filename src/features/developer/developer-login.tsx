@@ -40,7 +40,7 @@ export function DeveloperLogin() {
       </div>
       <span className="rounded-full border border-cyan-300/25 bg-cyan-300/5 px-3 py-1 text-xs font-medium text-cyan-300">Workspace authentication</span>
       <h1 className="mt-6 text-3xl font-semibold tracking-tight">Developer sign in</h1>
-      <p className="mt-3 text-sm leading-6 text-slate-400">Use your dedicated developer credentials to manage workspace files and access the local terminal.</p>
+      <p className="mt-3 text-sm leading-6 text-slate-400">Sign in with your developer credentials to open the workspace.</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-5">
         <label className="block text-sm font-medium text-slate-200">Developer ID
           <input value={id} autoComplete="username" onChange={(event) => setId(event.target.value)} required

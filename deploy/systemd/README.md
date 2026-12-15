@@ -1,34 +1,11 @@
-# Uninstalled systemd timer example
+# Retired external cleanup timer
 
-These are documentation templates only. They were NOT installed, enabled,
-scheduled or executed by this migration. An external scheduler is necessary
-because a Next.js web process is not a reliable always-on cron worker.
+The managed application startup supervisor now owns startup and closing-time
+cleanup. Do not install a separate timer for this job. If the previous timer
+was installed, disable it on the real host before switching to the new app:
 
-## Approval gates
-1. Verify the actual library closing policy and approve the candidate cutoff
-   (23:00 Asia/Kolkata by default; legacy code disagreed).
-2. Verify sanitized MySQL dry-run and apply behavior and database backup.
-3. Use a dedicated low-privilege OS account and least-privilege DB user.
-4. Verify actual npm path, installation directory, environment access
-   and timing on the real scheduler host.
-5. Ensure no legacy Flask APScheduler jobs are active for this database.
+    sudo systemctl disable --now library-attendance-cleanup.timer
 
-## Set up (self-hosted Linux, only after approval)
-- Adjust User/WorkingDirectory/ExecStart paths in .service.
-- Ensure .env.local is readable only by the service user.
-- Copy service + timer to /etc/systemd/system (needs administrator access).
-- Validate calendar with systemd-analyze calendar and the timer expression.
-- Run sudo systemctl daemon-reload
-- Run sudo systemctl enable --now library-attendance-cleanup.timer
-- Run systemctl list-timers library-attendance-cleanup.timer
-- Check journalctl -u library-attendance-cleanup.service --no-pager
-
-The timer has Persistent=true so systemd attempts to catch up on missed
-executions on next activation. The cleanup code itself processes stale
-rows conservatively and is idempotent. It does not re-run per missed day.
-
-Stop/disable:
-- Run sudo systemctl disable --now library-attendance-cleanup.timer
-- Set ATTENDANCE_CLEANUP_ENABLED=false to disable database writes.
-
-No secrets are embedded in the unit files.
+Review and remove any old cron or Flask scheduler as well. The app itself may
+still be managed as a systemd service using its supported npm start command.
+See [managed cleanup](../../docs/PHASE_06_ATTENDANCE_CLEANUP.md).

@@ -1,5 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
+import { developerTerminalMode } from "./policy";
 import { getWorkspaceDirectory } from "./workspace";
 
 const MAX_OUTPUT_MIB = 100;
@@ -8,15 +9,12 @@ const TIMEOUT_MS = 100_000;
 const MAX_COMMAND = 10000;
 
 /**
- * Full local shell, not a pretend terminal. Disabled in production and by
- * default; caller must also verify separate developer authentication + Origin.
- *
- * IMPORTANT: cwd does not sandbox a shell. This is for a trusted LOCAL machine
- * only, never for a public or multi-tenant server.
+ * Runs a shell with the server process's OS permissions. The caller verifies
+ * the developer session, request origin and transport.
  */
 export async function runLocalCommand(command: string, directory = "") {
-  if (process.env.DEVELOPER_TERMINAL_ENABLED !== "true" || process.env.NODE_ENV === "production") {
-    throw new Error("Local terminal disabled.");
+  if (!developerTerminalMode()) {
+    throw new Error("Terminal disabled.");
   }
   if (!command.trim()) return { success: true, output: "", error: "", return_code: 0 };
   if (command.length > MAX_COMMAND || command.includes("\0")) throw new Error("Command is too long or invalid.");
@@ -43,7 +41,7 @@ export async function runLocalCommand(command: string, directory = "") {
       child.kill("SIGKILL");
       reject(new Error(reason));
     };
-    const timeout = setTimeout(() => fail("Command exceeded 8 seconds."), TIMEOUT_MS);
+    const timeout = setTimeout(() => fail(`Command exceeded ${TIMEOUT_MS / 1000} seconds.`), TIMEOUT_MS);
     const collect = (buffer: Buffer, stream: Buffer[]) => {
       size += buffer.length;
       if (size > MAX_OUTPUT) return fail(`Command output exceeded ${MAX_OUTPUT_MIB} MiB.`);

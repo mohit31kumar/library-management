@@ -1,6 +1,6 @@
 import "server-only";
 import type { Pool, RowDataPacket } from "mysql2/promise";
-import { LIBRARY_OPEN_TIME, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
+import { openingForEntry, closingForEntry } from "@/server/settings/operating-hours";
 import { getPool } from "@/server/db/client";
 import {
   type DashboardAnalytics, type RangeKey, type DailyRow, type RoleDailyRow,
@@ -15,6 +15,7 @@ type StatsRow = RowDataPacket & {
 type TotalsRow = RowDataPacket & {
   entries: number; visitors: number; completed: number | null; open: number | null;
   avgStayMinutes: number | null; negativeDuration: number | null;
+  manualExits?:number; closingExits?:number; startupExits?:number; administrativeExits?:number;
   longStay: number | null; offHours: number | null; unknownRole: number | null;
 };
 type CountRow = RowDataPacket & { entries: number };
@@ -58,6 +59,11 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       "COUNT(DISTINCT CONCAT(COALESCE(role,'Unknown'),':',full_reg_no)) AS visitors, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL THEN 1 ELSE 0 END),0) AS completed, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NULL AND exit_time IS NULL THEN 1 ELSE 0 END),0) AS open, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'manual' THEN 1 ELSE 0 END),0) AS manualExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'closing_cleanup' THEN 1 ELSE 0 END),0) AS closingExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'startup_cleanup' THEN 1 ELSE 0 END),0) AS startupExits, " +
+      "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL AND exit_source = 'administrative_correction' THEN 1 ELSE 0 END),0) AS administrativeExits, " +
+
       "AVG(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL " +
       "AND TIMESTAMP(exit_date,exit_time) >= TIMESTAMP(entry_date,entry_time) " +
       "AND TIMESTAMPDIFF(MINUTE,TIMESTAMP(entry_date,entry_time),TIMESTAMP(exit_date,exit_time)) <= 1440 " +
@@ -66,9 +72,9 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       "AND TIMESTAMP(exit_date,exit_time) < TIMESTAMP(entry_date,entry_time) THEN 1 ELSE 0 END),0) AS negativeDuration, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL " +
       "AND TIMESTAMPDIFF(HOUR,TIMESTAMP(entry_date,entry_time),TIMESTAMP(exit_date,exit_time)) > 12 THEN 1 ELSE 0 END),0) AS longStay, " +
-      "COALESCE(SUM(CASE WHEN entry_time < ? OR entry_time >= ? THEN 1 ELSE 0 END),0) AS offHours, " +
+      "COALESCE(SUM(CASE WHEN entry_time < " + openingForEntry + " OR entry_time >= " + closingForEntry + " THEN 1 ELSE 0 END),0) AS offHours, " +
       "COALESCE(SUM(CASE WHEN role IS NULL THEN 1 ELSE 0 END),0) AS unknownRole " +
-      "FROM logs WHERE entry_date BETWEEN ? AND ?", [LIBRARY_OPEN_TIME + ":00", LIBRARY_CLOSE_TIME + ":00", ...args],
+      "FROM logs WHERE entry_date BETWEEN ? AND ?", args,
     ),
     db.query<CountRow[]>("SELECT COUNT(*) AS entries FROM logs WHERE entry_date BETWEEN ? AND ?", [period.previousStart, period.previousEnd]),
     db.query<DBDateRow[]>(
@@ -155,6 +161,7 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       growthPercent: calculateGrowth(Number(totals?.entries ?? 0), Number(previousRows[0]?.entries ?? 0)),
       avgStayMinutes: totals?.avgStayMinutes == null ? null : Math.round(Number(totals.avgStayMinutes)),
       completed: Number(totals?.completed ?? 0),
+      checkoutSources: { manual:Number(totals?.manualExits??0), closing:Number(totals?.closingExits??0), startup:Number(totals?.startupExits??0), administrative:Number(totals?.administrativeExits??0), unknown:Math.max(0,Number(totals?.completed??0)-Number(totals?.manualExits??0)-Number(totals?.closingExits??0)-Number(totals?.startupExits??0)-Number(totals?.administrativeExits??0)) },
       open: Number(totals?.open ?? 0),
       incomplete,
       staleOpen: Number(status?.staleOpen ?? 0),
@@ -168,7 +175,7 @@ export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: P
       { key: "stale", title: "Open visits from previous days", count: Number(status?.staleOpen ?? 0), detail: "Check unresolved prior-day entries." },
       { key: "mismatch", title: "Incomplete exit timestamp pairs", count: Number(status?.mismatchedExit ?? 0), detail: "One exit field is missing (all dates)." },
       { key: "negative", title: "Exit recorded before entry", count: Number(totals?.negativeDuration ?? 0), detail: "Selected entry-date range." },
-      { key: "late", title: "Entries outside standard hours", count: Number(totals?.offHours ?? 0), detail: "Outside " + LIBRARY_OPEN_TIME + "–" + LIBRARY_CLOSE_TIME + " IST; review legacy records." },
+      { key: "late", title: "Entries outside standard hours", count: Number(totals?.offHours ?? 0), detail: "Outside the applicable operating hours for each entry date; review legacy records." },
       { key: "long", title: "Sessions longer than 12 hours", count: Number(totals?.longStay ?? 0), detail: "Selected entry-date range; may include auto-exits." },
       { key: "role", title: "Records with missing visitor role", count: Number(totals?.unknownRole ?? 0), detail: "Selected entry-date range." },
     ],

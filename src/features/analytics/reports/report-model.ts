@@ -24,8 +24,8 @@ export const reportNotes = [
   "Completed, open and partial outcomes use visits that started in the selected range; they are not exit-event totals.",
   "Currently inside and unresolved prior-day visits are live, all-date counts. Today's events are for the current IST day.",
   "Calendar month and selected day are independent of the main reporting period; future days are excluded.",
-  "Average stay uses valid recorded durations up to 24 hours; missing comparisons and stays are unavailable, not zero.",
-  "Department ranking uses student branch, top six only; the schema does not identify automatic exits or physical capacity.",
+  "Average recorded stay uses durations up to 24 hours, including assumed automatic checkout times; unknown historic checkout sources remain unknown.",
+  "Department ranking uses student branch, top six only; the schema does not identify physical capacity.",
   "Alert counts may overlap. All-date alerts are identified separately from selected-range alerts.",
 ] as const;
 
@@ -68,8 +68,13 @@ export function buildAnalyticsReport(
     {label:"Today's check-outs",value:m.exitsToday,scope:"Today (IST)"},
     {label:"Unresolved prior-day visits",value:m.staleOpen,scope:"Live · all dates"},
   ];
+  const sources=m.checkoutSources??{manual:0,closing:0,startup:0,administrative:0,unknown:m.completed};
   const outcomes = [
-    {label:"Completed (both exit fields)",count:m.completed},
+    {label:"Manual checkout",count:sources.manual},
+    {label:"Closing cleanup",count:sources.closing},
+    {label:"Startup recovery",count:sources.startup},
+    {label:"Administrative correction",count:sources.administrative},
+    {label:"Unknown checkout source",count:sources.unknown},
     {label:"Still open (both exit fields absent)",count:m.open},
     {label:"Partial exit",count:Math.max(0,m.entries-m.completed-m.open)},
   ];

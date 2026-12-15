@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --import tsx scripts/start-app.ts dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node --import tsx scripts/start-app.ts start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
@@ -15,8 +15,10 @@
     "kiosk:hash": "tsx scripts/generate-kiosk-hash.ts",
     "admin:hash": "tsx scripts/generate-admin-hash.ts",
     "developer:hash": "tsx scripts/generate-developer-hash.ts",
-    "attendance:cleanup": "tsx scripts/run-attendance-cleanup.ts --dry-run",
-    "attendance:cleanup:apply": "tsx scripts/run-attendance-cleanup.ts --apply"
+    "attendance:cleanup": "node --import tsx scripts/run-attendance-cleanup.ts --dry-run",
+    "attendance:cleanup:apply": "node --import tsx scripts/run-attendance-cleanup.ts --apply",
+    "start:lan": "node --import tsx scripts/start-lan.ts",
+    "db:migrate": "node --import tsx scripts/migrate-operating-hours.ts"
   },
   "engines": {
     "node": ">=22.0.0"

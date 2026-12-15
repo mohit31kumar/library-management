@@ -11,9 +11,9 @@ if (args.length > 1 || (args[0] !== undefined && args[0] !== "--apply" && args[0
   process.exitCode = 2;
 } else {
   const mode = args[0] === "--apply" ? "apply" : "dry-run";
-  const enabled = process.env.ATTENDANCE_CLEANUP_ENABLED === "true";
+  const enabled = process.env.ATTENDANCE_CLEANUP_MANUAL_ENABLED === "true";
   if (mode === "apply" && !enabled) {
-    console.error("Apply refused. Set ATTENDANCE_CLEANUP_ENABLED=true only after reviewing the cutoff and testing dry-run.");
+    console.error("Apply refused. Set ATTENDANCE_CLEANUP_MANUAL_ENABLED=true only after reviewing the cutoff and testing dry-run.");
     process.exitCode = 2;
   } else {
     async function main() {
@@ -26,7 +26,7 @@ if (args.length > 1 || (args[0] !== undefined && args[0] !== "--apply" && args[0
       try {
         const result = await runAttendanceCleanup(pool, {
           mode, enabled,
-          cutoff: process.env.ATTENDANCE_AUTO_EXIT_CUTOFF || undefined,
+          trigger: "manual",
         });
         console.log(JSON.stringify(result));
         if (result.moreBatchesNeeded) {
