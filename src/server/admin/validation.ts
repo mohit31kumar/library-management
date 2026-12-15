@@ -62,5 +62,5 @@ export function spreadsheetSafe(value: unknown): string | number {
 }
 export function rangeIsSafe(start: string, end: string): boolean {
   if (!dateSchema.safeParse(start).success || !dateSchema.safeParse(end).success || start > end) return false;
-  return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) <= 366 * 86400000;
+  return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) <= 365 * 86400000;
 }

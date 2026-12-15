@@ -19,7 +19,7 @@ export function getPeriod(range: RangeKey, now: Date = new Date()) {
   const previousEnd = shiftISODate(start, -1);
   return { today, start, end: today, previousStart: shiftISODate(previousEnd, 1 - length), previousEnd, days: length, range };
 }
-export type DailyRow = { day: string; entries: number; uniques: number };
+export type DailyRow = { day: string; entries: number; uniques: number; exits: number };
 export type RoleDailyRow = { day: string; role: string | null; entries: number };
 export type HourRow = { hour: number; entries: number };
 export type HeatRow = { weekday: number; hour: number; entries: number };
@@ -47,12 +47,13 @@ export type DashboardAnalytics = {
 };
 
 /** Whole-calendar-day normalization: missing dates display zero instead of drawing misleading gaps. */
-export function fillDailySeries(start: string, length: number, source: readonly DailyRow[]) {
+export function fillDailySeries(start: string, length: number, source: readonly Omit<DailyRow, "exits">[], exits: readonly { day: string; exits: number }[] = []): DailyRow[] {
   const map = new Map(source.map((row) => [row.day, row]));
+  const exitMap = new Map(exits.map(row => [row.day, Number(row.exits)]));
   return Array.from({ length }, (_, i) => {
     const day = shiftISODate(start, i);
     const row = map.get(day);
-    return { day, entries: Number(row?.entries ?? 0), uniques: Number(row?.uniques ?? 0) };
+    return { day, entries: Number(row?.entries ?? 0), uniques: Number(row?.uniques ?? 0), exits: exitMap.get(day) ?? 0 };
   });
 }
 export function fillRoleSeries(
@@ -70,8 +71,7 @@ export function fillRoleSeries(
 export function mergeHours(entries: readonly HourRow[], exits: readonly HourRow[]) {
   const entryMap = new Map(entries.map((item) => [Number(item.hour), Number(item.entries)]));
   const exitMap = new Map(exits.map((item) => [Number(item.hour), Number(item.entries)]));
-  return Array.from({ length: 14 }, (_, i) => {
-    const hour = 7 + i;
+  return Array.from({ length: 24 }, (_, hour) => {
     return {
       hour,
       label: formatPeakHour(hour),

@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
-import { indiaClock, isEntryAllowed, formatPeakHour } from "@/features/attendance/time";
+import { indiaClock, isEntryAllowed, formatPeakHour, LIBRARY_OPEN_TIME, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
 import { isFacultyRegistration, type VisitorIdentity, type VisitorRole } from "@/features/attendance/validation";
 
 type UserRow = RowDataPacket & {
@@ -91,7 +91,7 @@ export async function checkVisitor(visitor: VisitorIdentity, getClock = indiaClo
     }
     if (!isEntryAllowed(clock.hour)) {
       await connection.rollback();
-      return { success: false, error: "Library closed. Hours: 7 PM - 8 AM" };
+      return { success: false, error: "Library closed. Hours: " + LIBRARY_OPEN_TIME + "–" + LIBRARY_CLOSE_TIME + " IST" };
     }
     await connection.execute<ResultSetHeader>(
       "INSERT INTO logs (full_reg_no, name, branch, year, email, entry_date, entry_time, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

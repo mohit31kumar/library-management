@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronUp, Code2, X } from "lucide-react";
+import { Code2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 const developers = [
@@ -27,7 +27,6 @@ export function DeveloperCredits({ interactive }: { interactive: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const headingId = useId();
   const open = interactive && expanded;
 
   useEffect(() => {
@@ -95,21 +94,10 @@ export function DeveloperCredits({ interactive }: { interactive: boolean }) {
       <section
         id={panelId}
         className="credits-panel"
-        aria-labelledby={headingId}
+        aria-label="Developer profiles"
         aria-hidden={!open}
         inert={!open}
       >
-        {/* <div className="credits-panel-header">
-          <h2 id={headingId}>Meet the developers</h2>
-          <button
-            type="button"
-            className="credits-close"
-            aria-label="Close developer credits"
-            onClick={close}
-          >
-            <X aria-hidden="true" size={20} />
-          </button>
-        </div> */}
         <ul className="credits-team">
           {developers.map((developer) => (
             <li className="credits-developer" key={developer.name}>
@@ -125,7 +113,6 @@ export function DeveloperCredits({ interactive }: { interactive: boolean }) {
             </li>
           ))}
         </ul>
-        {/* <p className="credits-mentor">{supervisor}</p> */}
       </section>
     </div>
   );

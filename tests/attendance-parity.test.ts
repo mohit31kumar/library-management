@@ -61,11 +61,13 @@ test("student and faculty identifiers preserve their input contracts", () => {
   assert.equal(typeof parseVisitorIdentity({ role: "Admin", code: "12345" }), "string");
 });
 
-test("Indian operating-hours rules match 07:00 through 19:59", () => {
+test("Indian operating-hours rules match 07:00 through 22:59", () => {
   assert.equal(isEntryAllowed(6), false);
   assert.equal(isEntryAllowed(7), true);
   assert.equal(isEntryAllowed(19), true);
-  assert.equal(isEntryAllowed(20), false);
+  assert.equal(isEntryAllowed(20), true);
+  assert.equal(isEntryAllowed(22), true);
+  assert.equal(isEntryAllowed(23), false);
   const nearMidnight = new Date("2026-12-11T18:28:00Z");
   assert.equal(indiaClock(nearMidnight).date, "2026-12-11");
   assert.equal(endOfIndiaDay(nearMidnight), Date.parse("2026-12-11T18:29:59.999Z"));
@@ -110,10 +112,10 @@ test("developer credits disclose all original developer names and batches withou
   const panelId = markup.match(/aria-controls="([^"]+)"/)?.[1];
   assert.ok(panelId && markup.includes('id="' + panelId + '"'));
   assert.ok(markup.includes('aria-hidden="true" inert=""'));
-  for (const name of ["Sameer", "Aryan Gaikwad", "Kshitij", "Mohit Kumar", "B.Tech AIML · 2024–28", "BCA · 2024–27", "Under the supervision of Dr. Vipin Khatri"]) {
+  for (const name of ["Sameer", "Aryan Gaikwad", "Kshitij", "Mohit Kumar", "B.Tech AIML", "2024–28", "BCA", "2024–27", "Under the supervision of Dr. Vipin Khatri"]) {
     assert.ok(markup.includes(name), name);
   }
-  assert.ok(markup.includes('aria-label="Close developer credits"'));
+  assert.ok(markup.includes('aria-label="Developer profiles"'));
   const inactive = renderToStaticMarkup(createElement(DeveloperCredits, { interactive: false }));
   assert.match(inactive, /<button[^>]+class="credits-signature"[^>]+disabled=""/);
 });

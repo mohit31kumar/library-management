@@ -1,5 +1,6 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
+import { LIBRARY_OPEN_TIME, LIBRARY_CLOSE_TIME } from "@/features/attendance/time";
 import { getPool } from "@/server/db/client";
 import {
   type DashboardAnalytics, type RangeKey, type DailyRow, type RoleDailyRow,
@@ -18,6 +19,7 @@ type TotalsRow = RowDataPacket & {
 };
 type CountRow = RowDataPacket & { entries: number };
 type DBDateRow = RowDataPacket & { day: string; entries: number; uniques: number };
+type DBExitDay = RowDataPacket & { day: string; exits: number };
 type DBRoleDailyRow = RowDataPacket & RoleDailyRow;
 type DBRoleRow = RowDataPacket & { role: string | null; entries: number };
 type DBHourRow = RowDataPacket & HourRow;
@@ -33,12 +35,11 @@ type DBEvent = RowDataPacket & {
  * auto-exit counts: these are NOT stored in lib_main.
  * Every date-window chart uses the selected period, both endpoints inclusive.
  */
-export async function getAdminAnalytics(range: RangeKey): Promise<DashboardAnalytics> {
-  const period = getPeriod(range);
-  const db = getPool();
+export async function getAdminAnalytics(range: RangeKey, now = new Date(), db: Pick<Pool, "query"> = getPool()): Promise<DashboardAnalytics> {
+  const period = getPeriod(range, now);
   const args = [period.start, period.end];
   const [
-    [statusRows], [totalRows], [previousRows], [dailyRows], [dailyRoleRows],
+    [statusRows], [totalRows], [previousRows], [dailyRows], [dailyExitRows], [dailyRoleRows],
     [roleRows], [entryHours], [exitHours], [heatRows], [departmentRows],
     [entryEvents], [exitEvents],
   ] = await Promise.all([
@@ -65,15 +66,19 @@ export async function getAdminAnalytics(range: RangeKey): Promise<DashboardAnaly
       "AND TIMESTAMP(exit_date,exit_time) < TIMESTAMP(entry_date,entry_time) THEN 1 ELSE 0 END),0) AS negativeDuration, " +
       "COALESCE(SUM(CASE WHEN exit_date IS NOT NULL AND exit_time IS NOT NULL " +
       "AND TIMESTAMPDIFF(HOUR,TIMESTAMP(entry_date,entry_time),TIMESTAMP(exit_date,exit_time)) > 12 THEN 1 ELSE 0 END),0) AS longStay, " +
-      "COALESCE(SUM(CASE WHEN entry_time < '07:00:00' OR entry_time >= '20:00:00' THEN 1 ELSE 0 END),0) AS offHours, " +
+      "COALESCE(SUM(CASE WHEN entry_time < ? OR entry_time >= ? THEN 1 ELSE 0 END),0) AS offHours, " +
       "COALESCE(SUM(CASE WHEN role IS NULL THEN 1 ELSE 0 END),0) AS unknownRole " +
-      "FROM logs WHERE entry_date BETWEEN ? AND ?", args,
+      "FROM logs WHERE entry_date BETWEEN ? AND ?", [LIBRARY_OPEN_TIME + ":00", LIBRARY_CLOSE_TIME + ":00", ...args],
     ),
     db.query<CountRow[]>("SELECT COUNT(*) AS entries FROM logs WHERE entry_date BETWEEN ? AND ?", [period.previousStart, period.previousEnd]),
     db.query<DBDateRow[]>(
       "SELECT DATE_FORMAT(entry_date, '%Y-%m-%d') AS day, COUNT(*) AS entries, " +
       "COUNT(DISTINCT CONCAT(COALESCE(role,'Unknown'),':',full_reg_no)) AS uniques " +
       "FROM logs WHERE entry_date BETWEEN ? AND ? GROUP BY entry_date ORDER BY entry_date", args,
+    ),
+    db.query<DBExitDay[]>(
+      "SELECT DATE_FORMAT(exit_date, '%Y-%m-%d') AS day, COUNT(*) AS exits FROM logs " +
+      "WHERE exit_date BETWEEN ? AND ? AND exit_time IS NOT NULL GROUP BY exit_date ORDER BY exit_date", args,
     ),
     db.query<DBRoleDailyRow[]>(
       "SELECT DATE_FORMAT(entry_date, '%Y-%m-%d') AS day, role, COUNT(*) AS entries " +
@@ -120,6 +125,7 @@ export async function getAdminAnalytics(range: RangeKey): Promise<DashboardAnaly
   const daily: DailyRow[] = fillDailySeries(
     period.start, period.days,
     dailyRows.map((r) => ({ day: String(r.day), entries: Number(r.entries), uniques: Number(r.uniques) })),
+    dailyExitRows.map(r => ({ day: String(r.day), exits: Number(r.exits) })),
   );
   const byRole = fillRoleSeries(
     daily, dailyRoleRows.map((r) => ({ day: String(r.day), role: r.role, entries: Number(r.entries) })),
@@ -162,7 +168,7 @@ export async function getAdminAnalytics(range: RangeKey): Promise<DashboardAnaly
       { key: "stale", title: "Open visits from previous days", count: Number(status?.staleOpen ?? 0), detail: "Check unresolved prior-day entries." },
       { key: "mismatch", title: "Incomplete exit timestamp pairs", count: Number(status?.mismatchedExit ?? 0), detail: "One exit field is missing (all dates)." },
       { key: "negative", title: "Exit recorded before entry", count: Number(totals?.negativeDuration ?? 0), detail: "Selected entry-date range." },
-      { key: "late", title: "Entries outside standard hours", count: Number(totals?.offHours ?? 0), detail: "Outside 7 AM–8 PM; review legacy records." },
+      { key: "late", title: "Entries outside standard hours", count: Number(totals?.offHours ?? 0), detail: "Outside " + LIBRARY_OPEN_TIME + "–" + LIBRARY_CLOSE_TIME + " IST; review legacy records." },
       { key: "long", title: "Sessions longer than 12 hours", count: Number(totals?.longStay ?? 0), detail: "Selected entry-date range; may include auto-exits." },
       { key: "role", title: "Records with missing visitor role", count: Number(totals?.unknownRole ?? 0), detail: "Selected entry-date range." },
     ],

@@ -1,5 +1,5 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/server/db/client";
 import { calendarPeriod, fillCalendarDays, type AttendanceCalendar } from "@/features/analytics/calendar-model";
 
@@ -7,8 +7,7 @@ type Period = NonNullable<ReturnType<typeof calendarPeriod>>;
 type EntryRow = RowDataPacket & { day: string; entries: number; uniques: number };
 type ExitRow = RowDataPacket & { day: string; exits: number };
 
-export async function getAttendanceCalendar(period: Period): Promise<AttendanceCalendar> {
-  const db = getPool();
+export async function getAttendanceCalendar(period: Period, db: Pick<Pool, "query"> = getPool()): Promise<AttendanceCalendar> {
   const args = [period.start, period.end];
   const [[entries], [exits]] = await Promise.all([
     db.query<EntryRow[]>(
