@@ -18,6 +18,7 @@ test("faculty and student attendance are independent, exact and transactional", 
       async rollback() { rollbacks++; },
       release() { releases++; },
       async query(sql, args) {
+        if (sql.includes("FROM library_operating_hours")) return [[{effectiveDate:"1000-01-01",openingTime:"07:00",closingTime:"23:00"}]];
         if (sql.includes("FROM faculty")) {
           assert.match(sql, /WHERE full_reg_no = \\?/);
           assert.equal(typeof args[0], "number");
