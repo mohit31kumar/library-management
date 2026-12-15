@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!isDeveloper(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers });
   if (!sameOrigin(request)) return NextResponse.json({ error: "Forbidden." }, { status: 403, headers });
-  if (Number(request.headers.get("content-length") || 0) > 6 * 1024 * 1024) {
+  if (Number(request.headers.get("content-length") || 0) > 6 * 1024 * 1024 * 1024) {
     return NextResponse.json({ error: "File too large." }, { status: 413, headers });
   }
   const body = await request.formData().catch(() => null);

@@ -4,7 +4,7 @@ import { developerTerminalEnabled } from "./policy";
 import { getWorkspaceDirectory } from "./workspace";
 
 const MAX_OUTPUT_MIB = 100;
-const MAX_OUTPUT = MAX_OUTPUT_MIB * 1024 * 1024;
+const MAX_OUTPUT = MAX_OUTPUT_MIB * 1024 * 1024 * 1024;
 const TIMEOUT_MS = 100_000;
 const MAX_COMMAND = 10000;
 
