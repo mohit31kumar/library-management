@@ -1,22 +1,22 @@
 import "server-only";
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { developerTerminalMode } from "./policy";
+import { developerAccessEnabled, developerTerminalEnabled } from "./policy";
 
-export const DEVELOPER_COOKIE = "library_developer";
+export const DEVELOPER_COOKIE = "library_developer_http";
 const DURATION_MS = 60 * 60 * 1000;
 
 export function developerPanelEnabled() {
-  return process.env.DEVELOPER_PANEL_ENABLED === "true";
+  return developerAccessEnabled();
 }
 function secret(): string {
   const key = process.env.DEVELOPER_SESSION_SECRET;
-  if (!key || key.length < 32) throw new Error("Developer session secret is not configured.");
+  if (!key || key.length < 32 || key.startsWith("replace-") || [process.env.SESSION_SECRET, process.env.ADMIN_SESSION_SECRET].includes(key)) throw new Error("Developer session secret is not configured.");
   return key;
 }
 function sign(payload: string): string {
-  // Shell access requires a session issued after opting in on the HTTPS listener.
-  const scope = developerTerminalMode() === "lan" ? "library:developer:lan-terminal:v1:" : "library:developer:v1:";
+  // Changing the configured terminal privilege requires a fresh developer sign-in.
+  const scope = developerTerminalEnabled() ? "library:developer:http-terminal:v2:" : "library:developer:http-files:v2:";
   return createHmac("sha256", secret()).update(scope + payload).digest("base64url");
 }
 export function issueDeveloperSession(id: string): { token: string; expires: Date } {

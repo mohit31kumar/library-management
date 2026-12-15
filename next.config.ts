@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Deliberately minimal: keep the foundation self-hosting compatible.
+  // The HTTP listener advertises only its known private addresses to dev assets.
+  allowedDevOrigins: (process.env.LIBRARY_HTTP_HOSTS ?? "").split(",").filter(Boolean),
 };
 
 export default nextConfig;

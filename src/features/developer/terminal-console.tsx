@@ -195,10 +195,30 @@ export function TerminalConsole({
       )
       .join("\n\n");
     try {
-      await navigator.clipboard.writeText(transcript);
-      setCopyStatus("Copied");
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(transcript);
+          setCopyStatus("Copied");
+          return;
+        } catch { /* HTTP browsers may deny the Clipboard API. */ }
+      }
+      const selected = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const input = document.createElement("textarea");
+      input.value = transcript;
+      input.setAttribute("readonly", "");
+      input.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+      document.body.append(input);
+      try {
+        input.focus();
+        input.select();
+        if (!document.execCommand("copy")) throw Error("Clipboard unavailable");
+        setCopyStatus("Copied");
+      } finally {
+        input.remove();
+        selected?.focus();
+      }
     } catch {
-      setCopyStatus("Clipboard unavailable");
+      setCopyStatus("Select output to copy");
     }
   }
 

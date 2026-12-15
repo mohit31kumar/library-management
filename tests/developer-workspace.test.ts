@@ -15,6 +15,7 @@ test("workspace file operations preserve root boundaries and existing files", ()
       try {
         await fs.mkdir(root);
         process.env.DEVELOPER_PANEL_ENABLED = "true";
+        delete process.env.DEVELOPER_LAN_TERMINAL_ENABLED;
         process.env.DEVELOPER_WORKSPACE_ROOT = root;
         await w.createWorkspaceItem("", "reports", "folder");
         await w.createWorkspaceItem("reports", "notes.txt", "file");
@@ -45,7 +46,9 @@ test("workspace file operations preserve root boundaries and existing files", ()
         await assert.rejects(terminal.runLocalCommand("pwd", "../"));
         await assert.rejects(terminal.runLocalCommand("pwd", "link"));
         process.env.NODE_ENV = "production";
-        await assert.rejects(terminal.runLocalCommand("pwd", "archive"));
+        assert.equal((await terminal.runLocalCommand(process.platform === "win32" ? "cd" : "pwd", "archive")).success,true);
+        process.env.DEVELOPER_TERMINAL_ENABLED = "false";
+        await assert.rejects(terminal.runLocalCommand("pwd", "archive"),/disabled/i);
         await w.deleteWorkspaceItem("archive");
         assert.equal((await w.listWorkspace("")).entries.length, 1);
       } finally { await fs.rm(tmp, { recursive: true, force: true }); }

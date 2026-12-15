@@ -4,13 +4,13 @@ test("admin settings API authorizes reads and next-day writes, rejects invalid a
  execFileSync(process.execPath,["--conditions=react-server","--import","tsx","-e",`
  const assert=require("node:assert/strict");
  const {NextRequest}=require("next/server");
- const {issueAdminSession}=require("./src/server/auth/admin-session.ts");
+ const {issueAdminSession,ADMIN_COOKIE}=require("./src/server/auth/admin-session.ts");
  const {indiaClock}=require("./src/features/attendance/time.ts");
  const {shiftDay}=require("./src/features/attendance/operating-hours.ts");
  const api=require("./src/app/api/admin/settings/route.ts");
  process.env.ADMIN_LOGIN_ID="test-admin";process.env.ADMIN_SESSION_SECRET="s".repeat(48);
- delete process.env.LIBRARY_LAN_MODE;delete process.env.APP_ORIGIN;
- const cookie="library_admin="+issueAdminSession("test-admin").token;
+ delete process.env.LIBRARY_HTTP_HOSTS;delete process.env.LIBRARY_HTTP_PORT;
+ const cookie=ADMIN_COOKIE+"="+issueAdminSession("test-admin").token;
  const today=indiaClock().date,tomorrow=shiftDay(today,1);
  const rows=[{effectiveDate:"1000-01-01",openingTime:"07:00",closingTime:"23:00"}];let writes=0;
  globalThis.__libraryConnectionCache={pool:{async query(sql,args){
@@ -23,7 +23,7 @@ test("admin settings API authorizes reads and next-day writes, rejects invalid a
    throw Error("unexpected query");
  }}};
  function req(method="GET",body={},auth=true,origin="http://localhost:3000"){
-  return new NextRequest("http://localhost:3000/api/admin/settings",{method,headers:{origin,...(auth?{cookie}:{}),"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})});
+  return new NextRequest("http://localhost:3000/api/admin/settings",{method,headers:{host:"localhost:3000",origin,...(auth?{cookie}:{}),"content-type":"application/json"},...(method==="POST"?{body:JSON.stringify(body)}:{})});
  }
  (async()=>{
   assert.equal((await api.GET(req("GET",{},false))).status,401);

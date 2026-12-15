@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import path from "node:path";
 import {
-  isWithinRoot, localTerminalAllowed, relativeWorkspacePath, safeFileName,
+  isWithinRoot, developerAccessEnabled, developerTerminalEnabled, relativeWorkspacePath, safeFileName,
 } from "../src/server/developer/policy";
 
 test("file paths resolve only as relative workspace paths", () => {
@@ -31,18 +31,25 @@ test("uploads reject unsafe filenames", () => {
   }
 });
 
-test("full local terminal is disabled on production and public hosts", () => {
-  const base = {
-    enabled: true,
-    nodeEnv: "development",
-    hostname: "localhost",
-    origin: "http://localhost:3000",
-    expectedOrigin: "http://localhost:3000",
-  };
-  assert.equal(localTerminalAllowed(base), true);
-  assert.equal(localTerminalAllowed({ ...base, enabled: false }), false);
-  assert.equal(localTerminalAllowed({ ...base, nodeEnv: "production" }), false);
-  assert.equal(localTerminalAllowed({ ...base, hostname: "example.com" }), false);
-  assert.equal(localTerminalAllowed({ ...base, origin: "https://evil.example" }), false);
-  assert.equal(localTerminalAllowed({ ...base, expectedOrigin: "http://localhost:9000" }), false);
+test("developer access defaults to enabled but respects explicit environment restrictions", () => {
+  const keys = ["DEVELOPER_PANEL_ENABLED", "DEVELOPER_TERMINAL_ENABLED", "DEVELOPER_LAN_TERMINAL_ENABLED"] as const;
+  const previous = keys.map(key => process.env[key]);
+  try {
+    keys.forEach(key => delete process.env[key]);
+    assert.equal(developerAccessEnabled(), true);
+    assert.equal(developerTerminalEnabled(), true);
+    process.env.DEVELOPER_TERMINAL_ENABLED = "false";
+    assert.equal(developerAccessEnabled(), true);
+    assert.equal(developerTerminalEnabled(), false);
+    process.env.DEVELOPER_TERMINAL_ENABLED = "true";
+    process.env.DEVELOPER_LAN_TERMINAL_ENABLED = "false";
+    assert.equal(developerTerminalEnabled(), false);
+    delete process.env.DEVELOPER_LAN_TERMINAL_ENABLED;
+    assert.equal(developerTerminalEnabled(), true);
+    process.env.DEVELOPER_PANEL_ENABLED = "false";
+    assert.equal(developerAccessEnabled(), false);
+    assert.equal(developerTerminalEnabled(), false);
+  } finally {
+    keys.forEach((key,i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
+  }
 });

@@ -126,7 +126,7 @@ The optional developer panel provides a file manager and separately managed comm
 
 Terminal tabs are bounded, one-command-at-a-time histories, not persistent shell or PTY sessions. File operations are constrained to the configured workspace; command execution is **not** a filesystem sandbox.
 
-The developer panel is disabled by default. Set `DEVELOPER_PANEL_ENABLED=true` to enable it for local development or on the LAN. The shell has separate opt-ins for loopback development and HTTPS LAN access. [Developer setup](docs/PHASE_05_DEVELOPER.md) · [LAN terminal setup](docs/LAN_ACCESS.md#developer-terminal-on-the-lan)
+The developer file manager and shell are accessible over the same authenticated private HTTP network by default. Set `DEVELOPER_PANEL_ENABLED=false` to disable the workspace, or `DEVELOPER_TERMINAL_ENABLED=false` to disable only the shell. Configure distinct developer credentials and a dedicated workspace. [Developer setup](docs/PHASE_05_DEVELOPER.md) · [LAN access](docs/LAN_ACCESS.md#developer-workspace)
 
 ## Getting started
 
@@ -167,7 +167,9 @@ Edit `.env.local` using [the environment template](.env.example).
 | `KIOSK_LOGIN_ID`, `KIOSK_PASSWORD_HASH` | Library desk credentials |
 | `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD_HASH` | Independent admin credentials |
 | `SESSION_SECRET`, `ADMIN_SESSION_SECRET` | Separate random signing secrets (at least 32 characters each) |
-| `APP_ORIGIN` | Exact browser origin for normal HTTPS/reverse-proxy deployments (not needed in LAN mode) |
+| `SERVER_HOST`, `SERVER_PORT` | Optional HTTP bind and port (defaults: `0.0.0.0`, `3000`) |
+| `DEVELOPER_PANEL_ENABLED`, `DEVELOPER_TERMINAL_ENABLED` | Both default to true; explicitly set false to disable |
+| `DEVELOPER_LOGIN_ID`, `DEVELOPER_PASSWORD_HASH`, `DEVELOPER_SESSION_SECRET`, `DEVELOPER_WORKSPACE_ROOT` | Independent developer credentials and existing absolute workspace |
 
 Generate each signing secret independently:
 
@@ -215,7 +217,7 @@ npm run db:verify
 | --- | --- |
 | `./start.sh` | `start.bat` |
 
-Both launchers run the shared `npm run start:lan` command, build the application and start the production server on `0.0.0.0:3000`. They automatically discover and print eligible private IPv4 addresses. When LAN TLS files are configured, use the printed HTTPS URLs. [Developer workspace setup](docs/LAN_ACCESS.md#developer-workspace)
+Both launchers run the shared `npm run start:lan` command, build the application and start the HTTP-only production server on `0.0.0.0:3000` by default. They automatically discover and print eligible private IPv4 addresses, including the developer URL when enabled. No certificates or proxy configuration are required.
 
 ```mermaid
 flowchart LR
@@ -233,13 +235,15 @@ flowchart LR
 
 For example, if the host's address is `192.168.1.100`, other devices open `http://192.168.1.100:3000`. No client-side installation is required. Allow inbound TCP port 3000 on the private-network firewall if necessary.
 
-Use one of the printed URLs directly (including port 3000), not a custom hostname or public tunnel. Each device can sign in independently; browser sessions are scoped to the address used. LAN mode validates the browser Origin against the exact startup host allowlist and ignores `APP_ORIGIN` so localhost and LAN addresses work concurrently. If the host IP changes, restart to refresh the addresses. If the page is unreachable, confirm both devices are on the same LAN and that client isolation/firewall rules do not block TCP 3000.
+Use one of the printed HTTP URLs directly, including its port. The listener accepts only its actual local/private host addresses. State-changing requests require the exact matching browser Origin; never expose this service through public tunnels or port forwarding. Restart if the host IP changes. Confirm client isolation and private-network firewall rules if another device cannot connect.
 
-In HTTP LAN mode, verified kiosk, admin, and developer login and logout requests can set cookies without `Secure`. HTTP traffic is unencrypted, so use that mode on a trusted, isolated network. For institutional deployment behind an HTTPS reverse proxy, use the normal production build and start commands with `APP_ORIGIN`.
+> **Security:** HTTP does not encrypt credentials, cookies, shell commands or attendance records. Use only a trusted isolated network and a low-privilege server OS user. Sessions remain signed, HttpOnly, SameSite=Strict and separated by portal. Developer terminal access requires a valid developer session and its own configuration.
+
+If upgrading from the previous dual-transport application, remove the obsolete certificate and APP_ORIGIN settings, and sign in again. Review the [upgrade configuration](docs/LAN_ACCESS.md#upgrading-from-the-old-server).
 
 ### 5. Optional local maintenance
 
-For loopback development, configure independent credentials and a dedicated workspace, then bind to `127.0.0.1` and run as an unprivileged OS account. [Developer setup](docs/PHASE_05_DEVELOPER.md)
+The developer workspace is available on LAN, or can be restricted to the host by binding to `127.0.0.1`. Configure independent credentials, a dedicated workspace and an unprivileged OS account. [Developer setup](docs/PHASE_05_DEVELOPER.md)
 
 Automatic checkout runs at the configured closing time and during server startup through the managed launcher. Valid same-day visits are preserved before closing. Historical recoveries use the original applicable schedule, and incomplete records remain flagged for review. No separate scheduler is needed; disable any previously installed jobs. See [cleanup and migration guide](docs/PHASE_06_ATTENDANCE_CLEANUP.md).
 
@@ -302,7 +306,7 @@ npm run check
 
 Runs lint, TypeScript checks, automated tests and a production build. The [GitHub Actions workflow](.github/workflows/nextjs-ci.yml) runs the same checks.
 
-The LAN verification recorded 62 passing automated tests, including LAN authentication regressions. The LAN startup also passed 22 HTTP smoke checks using loopback and simulated private IPv4 Host/Origin pairs. See the [LAN verification report](docs/LAN_ACCESS.md). The earlier analytics export verification included successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
+The HTTP-only server verification recorded 63 passing automated tests, including LAN authentication and developer access regressions. The Linux launcher and production HTTP server also passed 10 smoke-test groups using a synthetic database and loopback requests with simulated private IPv4 Host/Origin pairs. See the [LAN verification report](docs/LAN_ACCESS.md). The earlier analytics export verification included successful production-server HTTP smoke checks using synthetic data. PDF pagination and XLSX structure were verified. Live database connectivity, fully hydrated browser interactions and cross-device LAN behavior still need deployment-environment acceptance testing. See the [verification report](docs/ADMIN_ANALYTICS_EXPORT_REPORT.md).
 
 ## Further documentation
 

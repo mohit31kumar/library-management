@@ -38,8 +38,7 @@ On success the server sets an HttpOnly, SameSite=Strict session cookie expiring 
 - Preserve exit outside library hours; only entry is restricted to 07:00–20:00 IST.
 - On read-only routes, do not expose records without a valid signed session.
 - Rate limit kiosk login in process (5 attempts per 15 minutes); use shared storage
-  before any multi-instance deployment. Reverse proxy must forward trusted Origin
-  or configure APP_ORIGIN.
+  before any multi-instance deployment. HTTP-only listener now validates Host and Origin; see LAN_ACCESS.md.
 - Open-log detection uses role plus full registration and exit_date IS NULL.
   Unassigned/unknown-role open logs with the same exact ID are blocked for review. Legacy code was inconsistent between
   exit_date and exit_time checks.
