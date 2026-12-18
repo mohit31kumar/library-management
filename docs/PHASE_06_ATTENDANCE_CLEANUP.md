@@ -43,7 +43,7 @@ from the runtime environment. Use table metadata permissions for verification.
 - Observed manual checkout uses source manual. Automatic recovery uses
   startup_cleanup or closing_cleanup (manual batch cleanup also records the
   assumed closing time as closing_cleanup). No administrative correction UI
-  is included; the source is reserved for a future approved correction workflow.
+  is included. Immediate manual checkout uses administrative_correction.
 - Job history records aggregate counts and status. An interrupted running
   audit is marked failed when the next worker acquires the lock.
 - History, raw attendance XLSX, analytics and PDF/XLSX outcomes include
@@ -78,3 +78,13 @@ Actual MySQL/MariaDB migration, correlated UPDATE syntax/locking on the target
 database, scheduler delivery on the long-running host, physical LAN clients,
 Windows execution and browser-interaction acceptance still require deployment
 testing. No real migration, cleanup or operating-hours change was executed.
+
+## Immediate manual checkout
+
+Preview with `npm run attendance:cleanup -- --now`. With
+`ATTENDANCE_CLEANUP_MANUAL_ENABLED=true`, run `npm run attendance:cleanup:now`
+to check out today's open visits at the current IST time, even before closing.
+This includes people still present. Future entries, after-cutoff entries,
+partial exits and previous days are excluded. Each invocation handles up to
+5,000 visits and records administrative corrections under a manual run.
+The command leaves operating hours and scheduled cleanup unchanged.

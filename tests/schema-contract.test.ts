@@ -66,3 +66,19 @@ test("important role, primary key and collation mismatches are detected", () => 
   assert.ok(failures.some((x) => x.includes("logs.role: enum mismatch")));
   assert.ok(failures.some((x) => x.includes("students: table collation mismatch")));
 });
+
+test("only the compatible optional logs.reason column is accepted", () => {
+  const { columns, tables } = fixture();
+  const reason = {
+    TABLE_NAME: "logs", COLUMN_NAME: "reason", DATA_TYPE: "varchar",
+    CHARACTER_MAXIMUM_LENGTH: 100, IS_NULLABLE: "YES", COLUMN_KEY: "",
+    EXTRA: "", COLUMN_TYPE: "varchar(100)",
+  };
+  assert.deepEqual(verifySchemaMetadata([...columns, reason], tables), []);
+  for (const change of [{ IS_NULLABLE: "NO" }, { CHARACTER_MAXIMUM_LENGTH: 50 }, { COLUMN_NAME: "other" }]) {
+    const column = { ...reason, ...change };
+    assert.deepEqual(verifySchemaMetadata([...columns, column], tables), [
+      "Unexpected column: logs." + column.COLUMN_NAME,
+    ]);
+  }
+});

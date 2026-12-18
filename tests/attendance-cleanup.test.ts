@@ -31,7 +31,7 @@ function fake(initial:number,updates:number[]=[],busy=false,fail=false){
    if(sql.startsWith("SELECT DATE_FORMAT(effective_date"))return [history];
    if(sql.startsWith("INSERT INTO library_cleanup_runs"))return [{insertId:1}];
    if(sql.startsWith("UPDATE library_cleanup_runs"))return [{affectedRows:1}];
-   if(sql.startsWith("SELECT COUNT")&&sql.includes("entry_date <= ?"))return [[{total:remaining}]];
+   if(sql.startsWith("SELECT COUNT")&&(sql.includes("entry_date <= ?")||sql.includes("entry_date = ?")))return [[{total:remaining}]];
    if(sql.startsWith("SELECT COUNT"))return [[{total:1}]];
    if(sql.startsWith("UPDATE logs")){if(fail)throw Error("test failure");const n=updates.shift()??0;remaining-=n;return [{affectedRows:n}];}
    throw Error("Unexpected SQL");
@@ -72,4 +72,21 @@ test("failure rolls back, records failure, releases lock",async()=>{
  assert.equal(f.state().rollbacks,1);assert.equal(f.state().commits,0);
  assert.ok(f.queries.some(q=>q.sql.includes("WHERE id=? AND status='running'")));
  assert.ok(f.queries.some(q=>q.sql.includes("RELEASE_LOCK")));
+});
+
+test("immediate manual checkout uses today's IST time before closing and leaves scheduling alone", async () => {
+  const f = fake(2, [2]);
+  const options = { now: new Date("2026-12-11T12:00:00Z"), immediate: true, trigger: "manual" } as const;
+  const preview = await runAttendanceCleanup(f.pool, { ...options, mode: "dry-run" });
+  assert.equal(preview.targetDate, "2026-12-11");
+  assert.equal(preview.dueToday, false);
+  assert.equal(preview.eligibleBefore, 2);
+  assert.ok(f.queries.every(q => q.sql.startsWith("SELECT")));
+  await assert.rejects(runAttendanceCleanup(f.pool, { ...options, mode: "apply" }), /authorized/);
+  await assert.rejects(runAttendanceCleanup(f.pool, { ...options, mode: "apply", enabled: true, trigger: "closing" }), /manual/);
+  const result = await runAttendanceCleanup(f.pool, { ...options, mode: "apply", enabled: true });
+  assert.equal(result.closed, 2);
+  const update = f.queries.find(q => q.sql.startsWith("UPDATE logs"))!;
+  assert.match(update.sql, /exit_date IS NULL AND exit_time IS NULL AND entry_date = \? AND entry_time BETWEEN '00:00:00' AND \?/);
+  assert.deepEqual(update.args, ["17:30:00", "administrative_correction", "2026-12-11", "17:30:00"]);
 });

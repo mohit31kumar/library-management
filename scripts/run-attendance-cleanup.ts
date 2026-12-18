@@ -6,8 +6,10 @@ import { runAttendanceCleanup } from "../src/server/attendance/cleanup-engine";
 loadEnvConfig(process.cwd());
 
 const args = process.argv.slice(2);
+const immediate = args.includes("--now");
+if (immediate) args.splice(args.indexOf("--now"), 1);
 if (args.length > 1 || (args[0] !== undefined && args[0] !== "--apply" && args[0] !== "--dry-run")) {
-  console.error("Usage: npm run attendance:cleanup [-- --dry-run | -- --apply]");
+  console.error("Usage: npm run attendance:cleanup -- [--now] [--dry-run | --apply]");
   process.exitCode = 2;
 } else {
   const mode = args[0] === "--apply" ? "apply" : "dry-run";
@@ -25,12 +27,13 @@ if (args.length > 1 || (args[0] !== undefined && args[0] !== "--apply" && args[0
       });
       try {
         const result = await runAttendanceCleanup(pool, {
-          mode, enabled,
+          mode, enabled, immediate,
           trigger: "manual",
         });
+        if (immediate) console.log("Today only. Administrative checkout at " + result.timeIST + " IST.");
         console.log(JSON.stringify(result));
         if (result.moreBatchesNeeded) {
-          console.warn("More eligible records remain; a subsequent scheduled run can continue safely.");
+          console.warn("More eligible records remain. Repeat the command to continue.");
         }
         if (result.reviewNeeded) {
           console.warn("Some inconsistent or after-hours attendance rows require manual review.");

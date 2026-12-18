@@ -116,6 +116,10 @@ export function verifySchemaMetadata(
   }
   for (const col of columns) {
     if (!expectedNames.has(col.TABLE_NAME)) continue;
+    // Some legacy databases retain this nullable field. Attendance inserts omit it.
+    if (col.TABLE_NAME === "logs" && col.COLUMN_NAME === "reason" &&
+        col.DATA_TYPE === "varchar" && Number(col.CHARACTER_MAXIMUM_LENGTH) === 100 &&
+        col.IS_NULLABLE === "YES" && !col.COLUMN_KEY && !col.EXTRA) continue;
     if (!legacySchemaContract[col.TABLE_NAME].columns[col.COLUMN_NAME]) {
       errors.push(`Unexpected column: ${col.TABLE_NAME}.${col.COLUMN_NAME}`);
     }
