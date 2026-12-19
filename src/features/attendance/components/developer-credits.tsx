@@ -1,23 +1,26 @@
 "use client";
 
+import { Mohit } from "@shaitanishakti/icons";
 import { Code2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 const developers = [
-  { name: "Mohit Kumar", shortName: "Mohit", course: "BCA", batch: "2024–27" },
+  { icon: <Mohit size={40} color="black"/>, name: "Mohit Kumar", shortName: "Mohit", course: "BCA", batch: "2024–27" },
   {
+    icon: "",
     name: "Sameer",
     shortName: "Sameer",
     course: "B.Tech AIML",
     batch: "2024–28",
   },
   {
+    icon: "",
     name: "Aryan Gaikwad",
     shortName: "Aryan",
     course: "B.Tech AIML",
     batch: "2024–28",
   },
-  { name: "Kshitij", shortName: "Kshitij", course: "BCA", batch: "2024–27" },
+  { icon: "", name: "Kshitij", shortName: "Kshitij", course: "BCA", batch: "2024–27" },
   
 ] as const;
 const supervisor = "Under the supervision of Dr. Vipin Khatri";
@@ -101,9 +104,14 @@ export function DeveloperCredits({ interactive }: { interactive: boolean }) {
         <ul className="credits-team">
           {developers.map((developer) => (
             <li className="credits-developer" key={developer.name}>
-              <span className="credits-code-icon">
-                <Code2 aria-hidden="true" size={20} />
-              </span>
+              {developer.icon && (
+                <span className="credits-developer-icon">{developer.icon}</span>
+              )}
+              {!developer.icon && (
+                <span className="credits-code-icon">
+                  <Code2 aria-hidden="true" size={20} />
+                </span>
+              )}
               <span className="credits-developer-copy">
                 <strong>{developer.name}</strong>
                 <span>

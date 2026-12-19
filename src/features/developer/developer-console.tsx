@@ -13,6 +13,7 @@ import {
 import { FileExplorer } from "./file-explorer";
 import { TerminalConsole } from "./terminal-console";
 import "./developer-workspace.css";
+import { Mohit } from "@shaitanishakti/icons";
 
 type View = "files" | "terminal";
 
@@ -42,7 +43,7 @@ export function DeveloperConsole({
       <aside className="dev-sidebar">
         <div className="dev-brand">
           <span className="dev-brand-icon">
-            <Code2 size={23} />
+            <Mohit size={40} color="black"/>
           </span>
           <div>
             <strong>Library DevTools</strong>
